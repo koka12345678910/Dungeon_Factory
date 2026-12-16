@@ -23,6 +23,11 @@ Done: sounds with a saved on/off switch, hand pointer, textured order bar, dark 
 new analytics events with build version, log export (button + script), Android Back, debug APK,
 playtest guide (docs/PLAYTEST.md).
 
+## 0.2.2 Layout hotfix — done (2026-12-16)
+
+The factory no longer moves after purchases; the trading station stays above the bottom bar;
+regression tests cover six screen sizes.
+
 ## 0.3 Content step (only after the core loop is validated)
 
 - Wood Plank source + Forge (2 Iron Ingot + 1 Wood Plank → Iron Sword, data already prepared).

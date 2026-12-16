@@ -19,12 +19,24 @@ const ICON_ORDER := "res://assets/ui/order.png"
 const ICON_SETTINGS := "res://assets/ui/gear.png"
 const ICON_SOUND := "res://assets/ui/buttons/btn_sound.png"
 const ICON_CHEST := "res://assets/ui/chest.png"
+## Layout in viewport units. The bars have fixed heights, so the factory area depends only on the
+## screen and its safe margins, never on what the menus or buttons currently show.
+const EDGE := 12.0
+const TOP_BAR_HEIGHT := 124.0
+const BOTTOM_BAR_HEIGHT := 204.0
 ## Vertical room kept free under the top bar for the hint text.
 const HINT_SPACE := 70.0
+## Gap between the bottom bar and the factory area / the sheet.
+const PLAY_GAP := 8.0
+const SHEET_GAP := 10.0
 const LANGUAGE_NAMES := {"en": "English", "ru": "Русский"}
 const ORDER_FILL_TIME := 0.35
 
+## Simulated notch and gesture bar (left, top, right, bottom in window pixels) for desktop testing.
+var fake_safe_insets := Vector4.ZERO
+
 var _game: GameController
+var _margins := Vector4.ZERO
 var _sheet := Sheet.NONE
 var _card_updaters: Array[Callable] = []
 var _income_timer := 0.0
@@ -74,14 +86,15 @@ func setup(game: GameController) -> void:
 	_orders_tab.pressed.connect(_on_tab_pressed.bind(Sheet.ORDERS))
 	_menu_button.pressed.connect(_on_tab_pressed.bind(Sheet.SETTINGS))
 	_close_button.pressed.connect(close_sheet)
-	_top_bar.resized.connect(_emit_play_area)
-	_bottom_bar.resized.connect(_emit_play_area)
 	get_viewport().size_changed.connect(_on_viewport_resized)
 
 	_toast_burst = FxLayer.make_coin_emitter(16)
 	add_child(_toast_burst)
 	move_child(_toast_burst, 0)  # behind the toast, so coins never cover its text
 	_apply_icons()
+	_layout_panels()
+	if fake_safe_insets == Vector4.ZERO:
+		fake_safe_insets = _fake_safe_insets()
 	_order_bar.step = 0.001
 	if game.orders.definition != null:
 		_order_bar.max_value = game.orders.get_target()
@@ -136,9 +149,24 @@ func _process(delta: float) -> void:
 
 # --- Layout -------------------------------------------------------------------------------
 
+## The permanent bars and the sheet are placed independently: opening or filling the sheet can
+## never move the bottom bar or change the factory area.
+func _layout_panels() -> void:
+	_top_bar.custom_minimum_size.y = TOP_BAR_HEIGHT
+	_top_bar.offset_top = EDGE
+	_top_bar.offset_bottom = EDGE + TOP_BAR_HEIGHT
+	_bottom_bar.custom_minimum_size.y = BOTTOM_BAR_HEIGHT
+	_bottom_bar.offset_top = -EDGE - BOTTOM_BAR_HEIGHT
+	_bottom_bar.offset_bottom = -EDGE
+	_sheet_panel.offset_bottom = -EDGE - BOTTOM_BAR_HEIGHT - SHEET_GAP
+	_sheet_panel.offset_top = _sheet_panel.offset_bottom
+	_hint_label.offset_top = EDGE + TOP_BAR_HEIGHT + 4.0
+	_hint_label.offset_bottom = _hint_label.offset_top + HINT_SPACE - 8.0
+
+
+## Only a new screen size or safe area moves the factory area.
 func _on_viewport_resized() -> void:
 	_apply_safe_area()
-	await get_tree().process_frame
 	_emit_play_area()
 
 
@@ -147,16 +175,16 @@ func _on_viewport_resized() -> void:
 func _apply_safe_area() -> void:
 	var window := Rect2(Vector2(DisplayServer.window_get_position()), Vector2(DisplayServer.window_get_size()))
 	var safe := Rect2()
-	var fake := _fake_safe_insets()
+	var fake := fake_safe_insets
 	if fake != Vector4.ZERO:
 		safe = Rect2(window.position + Vector2(fake.x, fake.y), window.size - Vector2(fake.x + fake.z, fake.y + fake.w))
 	elif OS.has_feature("mobile"):
 		safe = Rect2(DisplayServer.get_display_safe_area())
-	var margins := safe_margins(safe, window, get_viewport().get_visible_rect().size)
-	_safe_area.offset_left = margins.x
-	_safe_area.offset_top = margins.y
-	_safe_area.offset_right = -margins.z
-	_safe_area.offset_bottom = -margins.w
+	_margins = safe_margins(safe, window, get_viewport().get_visible_rect().size)
+	_safe_area.offset_left = _margins.x
+	_safe_area.offset_top = _margins.y
+	_safe_area.offset_right = -_margins.z
+	_safe_area.offset_bottom = -_margins.w
 
 
 ## Insets (left, top, right, bottom) in viewport units that keep the UI inside `safe_rect`.
@@ -183,13 +211,16 @@ static func _fake_safe_insets() -> Vector4:
 
 
 ## The free space between the top bar (+ hint) and the bottom bar, for the factory field.
+## Computed from constants, not from current control rects, which are wrong while containers
+## are still sorting.
+static func play_area(viewport_size: Vector2, margins: Vector4) -> Rect2:
+	var top := margins.y + EDGE + TOP_BAR_HEIGHT + HINT_SPACE
+	var bottom := viewport_size.y - margins.w - EDGE - BOTTOM_BAR_HEIGHT - PLAY_GAP
+	return Rect2(margins.x, top, viewport_size.x - margins.x - margins.z, maxf(bottom - top, 100.0))
+
+
 func _emit_play_area() -> void:
-	var viewport_size := get_viewport().get_visible_rect().size
-	_hint_label.offset_top = _top_bar.position.y + _top_bar.size.y + 4.0
-	_hint_label.offset_bottom = _hint_label.offset_top + HINT_SPACE - 8.0
-	var top := _top_bar.get_global_rect().end.y + HINT_SPACE
-	var bottom := _bottom_bar.get_global_rect().position.y - 8.0
-	play_area_changed.emit(Rect2(0.0, top, viewport_size.x, maxf(bottom - top, 100.0)))
+	play_area_changed.emit(play_area(get_viewport().get_visible_rect().size, _margins))
 
 
 func _apply_icons() -> void:

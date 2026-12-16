@@ -63,6 +63,8 @@ func _run_all() -> void:
 		test_analytics_device_events,
 		test_playtest_export,
 		test_back_button_closes_sheet,
+		test_factory_never_moves_with_ui,
+		test_field_fits_between_the_bars,
 		test_runs_without_art,
 	]
 	for test in tests:
@@ -945,7 +947,7 @@ func test_analytics_device_events() -> void:
 	var all_versioned := true
 	for record in _events():
 		by_name[record.event] = by_name.get(record.event, []) + [record]
-		all_versioned = all_versioned and record.get("version", "") == "0.2.1" and str(record.get("session", "")).length() == 16
+		all_versioned = all_versioned and record.get("version", "") == str(ProjectSettings.get_setting("application/config/version")) and str(record.get("session", "")).length() == 16
 	check(all_versioned, "every event carries the build version and the session id")
 	check(by_name.has("tutorial_completed") and absf(by_name.tutorial_completed[0].tutorial_duration - 3.0) < 0.1,
 			"tutorial_completed with its duration")
@@ -974,6 +976,124 @@ func test_back_button_closes_sheet() -> void:
 	game._notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
 	check(not game.hud.is_sheet_open(), "back closes the open sheet")
 	await end_game(game)
+
+
+# --- Layout stability (0.2.2 hotfix) ------------------------------------------------------
+
+## [window size, simulated safe insets (left, top, right, bottom in window pixels)]
+const SCREENS: Array = [
+	[Vector2i(360, 640), Vector4.ZERO],
+	[Vector2i(540, 960), Vector4.ZERO],
+	[Vector2i(720, 1280), Vector4.ZERO],
+	[Vector2i(1080, 2400), Vector4(0, 100, 0, 70)],
+	[Vector2i(1170, 2532), Vector4(0, 140, 0, 100)],
+	[Vector2i(768, 1024), Vector4(0, 60, 0, 40)],
+]
+
+
+func _open_screen(game: GameController, screen: Array) -> void:
+	root.size = screen[0]
+	game.hud.set("fake_safe_insets", screen[1])
+	game.hud._on_viewport_resized()
+	await _settle()
+
+
+func _settle() -> void:
+	for i in 6:
+		await process_frame
+
+
+func _press_card(game: GameController, index: int) -> void:
+	var row := game.hud.get_node("%Cards").get_child(index).get_child(0)
+	(row.get_child(row.get_child_count() - 1) as Button).pressed.emit()
+
+
+func _check_unmoved(game: GameController, base: Transform2D, what: String) -> void:
+	await _settle()
+	check(game.factory.transform.is_equal_approx(base), "%s: factory stays put (%s, expected %s)" % [what,
+			game.factory.position, base.origin])
+
+
+func test_factory_never_moves_with_ui() -> void:
+	var original := root.size
+	for screen: Array in SCREENS:
+		var game := new_game()
+		await _open_screen(game, screen)
+		var base := game.factory.transform
+		var tag := "%s" % screen[0]
+		var moves: Array[String] = []
+		# Also catches a shift that is corrected again a frame later.
+		game.hud.play_area_changed.connect(func(area: Rect2) -> void:
+			game.factory.fit_to_area(area)
+			if not game.factory.transform.is_equal_approx(base):
+				moves.append(str(area)))
+		for sheet: HUD.Sheet in [HUD.Sheet.BUILD, HUD.Sheet.UPGRADE, HUD.Sheet.ORDERS, HUD.Sheet.SETTINGS]:
+			game.hud.open_sheet(sheet)
+			await _check_unmoved(game, base, "%s open sheet %d" % [tag, sheet])
+			game.hud.close_sheet()
+			await _check_unmoved(game, base, "%s close sheet %d" % [tag, sheet])
+		game.economy.set_gold(100)
+		await _check_unmoved(game, base, tag + " smelter affordable")
+		game.economy.set_gold(0)
+		await _check_unmoved(game, base, tag + " not affordable again")
+		game.economy.set_gold(1000)
+		game.hud.open_sheet(HUD.Sheet.BUILD)
+		await _settle()
+		_press_card(game, 0)
+		check(game.factory.has_machine(&"smelter"), tag + " smelter bought")
+		await _check_unmoved(game, base, tag + " smelter purchase")
+		game.hud.open_sheet(HUD.Sheet.BUILD)
+		await _settle()
+		_press_card(game, 1)
+		check(game.factory.has_machine(&"sorter"), tag + " sorter bought")
+		await _check_unmoved(game, base, tag + " sorter purchase")
+		game.hud.open_sheet(HUD.Sheet.UPGRADE)
+		await _settle()
+		_press_card(game, 0)
+		check(game.has_upgrade(&"mine_speed"), tag + " upgrade bought")
+		await _check_unmoved(game, base, tag + " upgrade purchase")
+		for i in 5:
+			game.orders.record_sale(&"iron_ingot")
+		await _check_unmoved(game, base, tag + " order completed")
+		game.set_language("ru")
+		await _check_unmoved(game, base, tag + " language ru")
+		game.set_language("en")
+		await _check_unmoved(game, base, tag + " language en")
+		check(moves.is_empty(), "%s: no transient moves %s" % [tag, moves])
+		await end_game(game)
+	root.size = original
+	await process_frame
+
+
+func test_field_fits_between_the_bars() -> void:
+	var original := root.size
+	for screen: Array in SCREENS:
+		for language: String in GameSettings.LANGUAGES:
+			var game := new_game([], 1, {"language_override": language})
+			await _open_screen(game, screen)
+			game.economy.set_gold(100000)
+			game.try_build(&"smelter")
+			await _settle()
+			var tag := "%s %s" % [screen[0], language]
+			var top := (game.hud.get_node("%TopBar") as Control).get_global_rect()
+			var bottom := (game.hud.get_node("%BottomBar") as Control).get_global_rect()
+			check(top.size.y == HUD.TOP_BAR_HEIGHT and bottom.size.y == HUD.BOTTOM_BAR_HEIGHT,
+					"%s: bars keep their reserved height (%s, %s)" % [tag, top.size.y, bottom.size.y])
+			var screen_rect := Rect2(Vector2.ZERO, root.get_visible_rect().size)
+			var free := Rect2(0.0, top.end.y, screen_rect.size.x, bottom.position.y - top.end.y)
+			var to_screen := game.factory.get_global_transform_with_canvas()
+			var parts: Array[Rect2] = []
+			for node: Node2D in [game.factory.mine, game.factory.station] + game.factory.bins + game.factory.slots.values():
+				var size: Vector2 = node.get("display_size")
+				parts.append(Rect2(node.position - size * 0.5, size))
+			# Smelter progress bar and queue dots hang below the machine.
+			parts.append(Rect2(game.factory.slots[&"smelter_slot"].position + Vector2(-58, 0), Vector2(116, 124)))
+			for part in parts:
+				var rect := to_screen * part
+				check(free.grow(0.5).encloses(rect), "%s: %s between the bars %s" % [tag, rect, free])
+			await end_game(game)
+	root.size = original
+	await process_frame
 
 
 func test_runs_without_art() -> void:

@@ -94,6 +94,93 @@ text = ""
 horizontal_alignment = 1
 vertical_alignment = 1
 
+[node name="BottomBar" type="PanelContainer" parent="SafeArea"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 12.0
+offset_right = -12.0
+grow_horizontal = 2
+grow_vertical = 0
+
+[node name="Tabs" type="HBoxContainer" parent="SafeArea/BottomBar"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="BuildTab" type="Button" parent="SafeArea/BottomBar/Tabs"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 100)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"TabButton"
+toggle_mode = true
+text = "TAB_BUILD"
+icon_alignment = 1
+vertical_icon_alignment = 0
+
+[node name="UpgradeTab" type="Button" parent="SafeArea/BottomBar/Tabs"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 100)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"TabButton"
+toggle_mode = true
+text = "TAB_UPGRADE"
+icon_alignment = 1
+vertical_icon_alignment = 0
+
+[node name="OrdersTab" type="Button" parent="SafeArea/BottomBar/Tabs"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 100)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"TabButton"
+toggle_mode = true
+text = "TAB_ORDERS"
+icon_alignment = 1
+vertical_icon_alignment = 0
+
+[node name="Sheet" type="PanelContainer" parent="SafeArea"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 12.0
+offset_right = -12.0
+grow_horizontal = 2
+grow_vertical = 0
+
+[node name="SheetBox" type="VBoxContainer" parent="SafeArea/Sheet"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Header" type="HBoxContainer" parent="SafeArea/Sheet/SheetBox"]
+layout_mode = 2
+
+[node name="SheetTitle" type="Label" parent="SafeArea/Sheet/SheetBox/Header"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"TitleLabel"
+text = "TITLE_BUILD"
+
+[node name="CloseButton" type="Button" parent="SafeArea/Sheet/SheetBox/Header"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(120, 60)
+layout_mode = 2
+text = "BTN_CLOSE"
+
+[node name="Cards" type="VBoxContainer" parent="SafeArea/Sheet/SheetBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 10
+
 [node name="Toast" type="PanelContainer" parent="SafeArea"]
 unique_name_in_owner = true
 visible = false
@@ -118,89 +205,3 @@ theme_type_variation = &"TitleLabel"
 text = ""
 horizontal_alignment = 1
 vertical_alignment = 1
-
-[node name="Bottom" type="VBoxContainer" parent="SafeArea"]
-layout_mode = 1
-anchors_preset = 12
-anchor_top = 1.0
-anchor_right = 1.0
-anchor_bottom = 1.0
-offset_left = 12.0
-offset_top = -12.0
-offset_right = -12.0
-offset_bottom = -12.0
-grow_horizontal = 2
-grow_vertical = 0
-mouse_filter = 2
-theme_override_constants/separation = 10
-
-[node name="Sheet" type="PanelContainer" parent="SafeArea/Bottom"]
-unique_name_in_owner = true
-visible = false
-layout_mode = 2
-
-[node name="SheetBox" type="VBoxContainer" parent="SafeArea/Bottom/Sheet"]
-layout_mode = 2
-theme_override_constants/separation = 10
-
-[node name="Header" type="HBoxContainer" parent="SafeArea/Bottom/Sheet/SheetBox"]
-layout_mode = 2
-
-[node name="SheetTitle" type="Label" parent="SafeArea/Bottom/Sheet/SheetBox/Header"]
-unique_name_in_owner = true
-layout_mode = 2
-size_flags_horizontal = 3
-theme_type_variation = &"TitleLabel"
-text = "TITLE_BUILD"
-
-[node name="CloseButton" type="Button" parent="SafeArea/Bottom/Sheet/SheetBox/Header"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(120, 60)
-layout_mode = 2
-text = "BTN_CLOSE"
-
-[node name="Cards" type="VBoxContainer" parent="SafeArea/Bottom/Sheet/SheetBox"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_constants/separation = 10
-
-[node name="BottomBar" type="PanelContainer" parent="SafeArea/Bottom"]
-unique_name_in_owner = true
-layout_mode = 2
-
-[node name="Tabs" type="HBoxContainer" parent="SafeArea/Bottom/BottomBar"]
-layout_mode = 2
-theme_override_constants/separation = 12
-
-[node name="BuildTab" type="Button" parent="SafeArea/Bottom/BottomBar/Tabs"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 100)
-layout_mode = 2
-size_flags_horizontal = 3
-theme_type_variation = &"TabButton"
-toggle_mode = true
-text = "TAB_BUILD"
-icon_alignment = 1
-vertical_icon_alignment = 0
-
-[node name="UpgradeTab" type="Button" parent="SafeArea/Bottom/BottomBar/Tabs"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 100)
-layout_mode = 2
-size_flags_horizontal = 3
-theme_type_variation = &"TabButton"
-toggle_mode = true
-text = "TAB_UPGRADE"
-icon_alignment = 1
-vertical_icon_alignment = 0
-
-[node name="OrdersTab" type="Button" parent="SafeArea/Bottom/BottomBar/Tabs"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 100)
-layout_mode = 2
-size_flags_horizontal = 3
-theme_type_variation = &"TabButton"
-toggle_mode = true
-text = "TAB_ORDERS"
-icon_alignment = 1
-vertical_icon_alignment = 0

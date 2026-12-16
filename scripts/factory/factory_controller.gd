@@ -118,14 +118,20 @@ func field_size() -> Vector2:
 	return Vector2(GRID_SIZE * CELL_SIZE)
 
 
-## Centers the factory field in `area` (viewport coordinates). It shrinks to fit small screens
+## The grid plus whatever stands outside it (the trading station reaches below the last row).
+func content_rect() -> Rect2:
+	var rect := Rect2(Vector2.ZERO, field_size())
+	return rect.merge(Rect2(station.position - station.display_size * 0.5, station.display_size))
+
+
+## Centers the factory content in `area` (viewport coordinates). It shrinks to fit small screens
 ## and grows a little on tall phones (bigger touch targets); MAX_FIELD_SCALE keeps the side
 ## machines on screen.
 func fit_to_area(area: Rect2) -> void:
-	var field := field_size()
-	var k := minf(MAX_FIELD_SCALE, minf((area.size.x - 32.0) / field.x, area.size.y / field.y))
+	var content := content_rect()
+	var k := minf(MAX_FIELD_SCALE, minf((area.size.x - 32.0) / content.size.x, area.size.y / content.size.y))
 	scale = Vector2(k, k)
-	position = (area.position + (area.size - field * k) * 0.5).round()
+	position = (area.position + (area.size - content.size * k) * 0.5 - content.position * k).round()
 
 
 # --- Picking (factory-local coordinates) ---------------------------------------------------

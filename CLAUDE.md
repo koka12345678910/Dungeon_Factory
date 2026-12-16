@@ -45,6 +45,8 @@ Goal: ship and test on real players. Not a tech demo.
   no SDKs, no network.
 - Input: SortingInput handles only the emulated left-button press; keep emulate_mouse_from_touch ON.
 - UI: Control + containers + `scenes/ui/main_theme.tres` (project default theme). HUD reacts to signals.
+- The factory area comes from `HUD.play_area()` (screen + safe area + fixed bar heights), never from
+  control rects; menus are overlays and must not move or scale the factory.
 
 ## Constraints
 

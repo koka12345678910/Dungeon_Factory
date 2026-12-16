@@ -81,7 +81,15 @@ BeltPainter splits the belt tile: only the track (slats) scrolls; rails and end 
 `DisplayServer.get_display_safe_area()` (screen px) into insets of the stretched canvas, respecting
 the window position and clipping to the window. Applied on mobile at start, on resize and on
 `NOTIFICATION_APPLICATION_RESUMED`. Desktop check: `-- --fake-safe-area=0,60,0,40` (window px).
-The factory field is fitted between the (safe) top bar and bottom bar.
+The factory area is `HUD.play_area(viewport_size, safe_margins)`: a pure function of the screen and the
+fixed bar heights (TOP_BAR_HEIGHT 124, BOTTOM_BAR_HEIGHT 204). It is recomputed only when the
+viewport size or safe area changes. TopBar, BottomBar and Sheet are independent children of SafeArea;
+the sheet is an overlay above the bottom bar and never changes the factory.
+`FactoryController.fit_to_area` fits `content_rect()` (grid plus the trading station) into the area.
+
+Never derive the area from current control rects. Until 0.2.2 it was read on `BottomBar.resized`,
+which fired while a VBoxContainer (sheet + bar) was still sorting: after a purchase the bar was
+briefly off screen, the factory was fitted to that area and stayed shifted down.
 
 ## Save format (v1)
 
