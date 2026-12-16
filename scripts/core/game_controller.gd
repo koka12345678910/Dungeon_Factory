@@ -4,7 +4,8 @@ extends Node
 ## and HUD, and owns player progression: purchases, upgrades, save/load. No autoloads needed.
 ##
 ## User command-line arguments (after `--`): --no-save (also disables analytics),
-## --no-analytics, --balance=<profile file name>, --fake-safe-area=l,t,r,b (HUD testing).
+## --no-analytics, --balance=<profile file name>, --fake-safe-area=l,t,r,b (HUD testing),
+## --lang=en|ru.
 
 signal progress_changed
 
@@ -17,12 +18,16 @@ signal progress_changed
 @export var tutorial_enabled := true
 ## Balance profile name to force (tests); empty = balance.tres / command line.
 @export var balance_profile := ""
+@export var settings_path := GameSettings.DEFAULT_PATH
+## Language to force for this run (tests, screenshots); empty = player setting or system.
+@export var language_override := ""
 
 var data: GameData
 var economy: EconomyManager
 var orders: OrderManager
 var save_manager: SaveManager
 var analytics: PlaytestAnalytics
+var settings: GameSettings
 var upgrades_owned: Array[StringName] = []
 ## True after the first successful manual sort (the tutorial never shows again).
 var tutorial_done := false
@@ -47,12 +52,20 @@ func _ready() -> void:
 	if args.has("--no-analytics"):
 		analytics_enabled = false
 	_check_input_settings()
+	for arg in args:
+		if arg.begins_with("--lang="):
+			language_override = arg.get_slice("=", 1)
+	settings = GameSettings.new(settings_path)
+	settings.load_settings()
+	TranslationServer.set_locale(language_override if language_override != "" else settings.locale())
+	sfx_player.enabled = settings.sound_enabled
 	data = GameData.load_from_disk(balance_profile)
 	economy = EconomyManager.new(data.balance.get_starting_gold(), data.balance.income_window)
 	orders = OrderManager.new(data.first_order(), economy)
 	save_manager = SaveManager.new(save_path)
 	analytics = PlaytestAnalytics.new(analytics_path, analytics_enabled)
 	analytics.set_context(func() -> Dictionary: return {"gold": economy.gold})
+	analytics.build_version = str(ProjectSettings.get_setting("application/config/version", ""))
 
 	factory.setup(data, economy)
 	factory.item_sold.connect(_on_item_sold)
@@ -60,6 +73,8 @@ func _ready() -> void:
 	factory.item_selected.connect(_on_item_selected)
 	factory.sort_failed.connect(_on_sort_failed)
 	factory.sfx.connect(sfx_player.play)
+	factory.item_missed.connect(_on_item_missed)
+	factory.tutorial_finished.connect(_on_tutorial_finished)
 	orders.completed.connect(_on_order_completed)
 	economy.gold_changed.connect(_on_gold_changed)
 
@@ -69,6 +84,7 @@ func _ready() -> void:
 	analytics.start_session(_session_params({"reason": "launch"}))
 	hud.play_area_changed.connect(factory.fit_to_area)
 	hud.sfx.connect(sfx_player.play)
+	hud.build_menu_opened.connect(_on_build_menu_opened)
 	hud.setup(self)
 
 
@@ -86,16 +102,57 @@ func _notification(what: int) -> void:
 	if data == null:
 		return
 	match what:
-		NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_APPLICATION_PAUSED:
-			if autosave_enabled:
-				save_game()
-			analytics.end_session(_session_params({"reason": "close" if what == NOTIFICATION_WM_CLOSE_REQUEST else "pause"}))
+		NOTIFICATION_WM_CLOSE_REQUEST:
+			_leave_session("close")
+		NOTIFICATION_APPLICATION_PAUSED:
+			analytics.log_event(&"app_paused")
+			_leave_session("pause")
 		NOTIFICATION_APPLICATION_FOCUS_OUT:
 			if autosave_enabled:
 				save_game()
 		NOTIFICATION_APPLICATION_RESUMED:
 			if not analytics.session_open:
 				analytics.start_session(_session_params({"reason": "resume"}))
+			analytics.log_event(&"app_resumed")
+		NOTIFICATION_WM_GO_BACK_REQUEST:
+			# Android back button: close the open sheet first, leave the game on the next press.
+			if hud.is_sheet_open():
+				hud.close_sheet()
+			else:
+				_leave_session("back")
+				get_tree().quit()
+
+
+func _leave_session(reason: String) -> void:
+	if autosave_enabled:
+		save_game()
+	analytics.end_session(_session_params({"reason": reason}))
+
+
+# --- Settings and export ------------------------------------------------------------------
+
+func set_sound_enabled(value: bool) -> void:
+	settings.sound_enabled = value
+	sfx_player.enabled = value
+	settings.save_settings()
+	sfx_player.play(&"click")
+
+
+func set_language(code: String) -> void:
+	if not GameSettings.LANGUAGES.has(code):
+		return
+	settings.language = code
+	language_override = ""
+	settings.save_settings()
+	TranslationServer.set_locale(code)
+
+
+## Puts the local playtest log on the clipboard. Returns the number of events copied.
+func export_playtest_log() -> int:
+	var text := analytics.read_log()
+	if not text.is_empty() and DisplayServer.has_feature(DisplayServer.FEATURE_CLIPBOARD):
+		DisplayServer.clipboard_set(text)
+	return text.count("\n")
 
 
 # --- Purchases ----------------------------------------------------------------------------
@@ -241,6 +298,19 @@ func _on_sort_failed(resource_id: StringName, bin_id: StringName) -> void:
 	analytics.log_event(&"sort_failed", {"resource": String(resource_id), "bin": String(bin_id)})
 
 
+func _on_item_missed(resource_id: StringName) -> void:
+	analytics.log_event(&"resource_missed", {"resource": String(resource_id), "missed_total": factory.stats.sold_unsorted})
+
+
+func _on_tutorial_finished(by_player: bool) -> void:
+	if by_player:
+		analytics.log_event(&"tutorial_completed", {"tutorial_duration": snappedf(factory.tutorial_time, 0.01)})
+
+
+func _on_build_menu_opened(source: String) -> void:
+	analytics.log_event(&"build_menu_opened", {"source": source})
+
+
 func _on_order_completed(reward: int) -> void:
 	sfx_player.play(&"order_complete")
 	analytics.log_event(&"order_completed", {"order": String(orders.definition.id), "reward": reward})
@@ -263,7 +333,9 @@ func _session_params(extra: Dictionary) -> Dictionary:
 		if not slot.is_empty():
 			machines.append(String(slot.machine.definition.id))
 	var params := {
-		"version": str(ProjectSettings.get_setting("application/config/version", "")),
+		"language": TranslationServer.get_locale(),
+		"debug_build": OS.is_debug_build(),
+		"sound": settings.sound_enabled,
 		"platform": OS.get_name(),
 		"balance": String(data.profile_id()),
 		"new_game": new_game,

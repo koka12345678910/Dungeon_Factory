@@ -107,7 +107,7 @@ func _draw() -> void:
 		draw_texture_rect(Art.glow_texture(), Rect2(-display_size * 0.75, display_size * 1.5), false,
 				Color(1, 0.5, 0.15, 0.25 + 0.15 * pulse))
 	Art.draw_sprite(self, get_texture_path(), art_offset, display_size, get_color(),
-			definition.display_name if definition else "")
+			tr(definition.display_name) if definition else "")
 	if working:
 		draw_texture_rect(Art.glow_texture(), Rect2(Vector2(-45, -10), Vector2(90, 70)), false,
 				Color(1, 0.75, 0.3, 0.35 + 0.3 * pulse))

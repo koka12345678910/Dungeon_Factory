@@ -1,0 +1,60 @@
+keys,en,ru
+TAB_BUILD,Build,Стройка
+TAB_UPGRADE,Upgrade,Улучшить
+TAB_ORDERS,Orders,Заказы
+TITLE_BUILD,Build,Стройка
+TITLE_UPGRADES,Upgrades,Улучшения
+TITLE_ORDERS,Orders,Заказы
+TITLE_SETTINGS,Settings,Настройки
+BTN_CLOSE,Close,Закрыть
+BTN_BUILT,Built,Готово
+BTN_OWNED,Owned,Куплено
+BTN_LOCKED,Locked,Закрыто
+BTN_RESET,Reset,Сброс
+BTN_SURE,Sure?,Точно?
+BTN_ON,On,Вкл
+BTN_OFF,Off,Выкл
+BTN_COPY,Copy,Копировать
+REQUIRES,Requires: %s,Нужно: %s
+GOLD_PRICE,%d gold,%d зол.
+INCOME,+%.1f/s,+%.1f/с
+HINT_BUILD,Build: %s,Постройте: %s
+HINT_UPGRADE,Upgrade: %s,Улучшите: %s
+POPUP_BUILT,Built!,Построено!
+ORDER_DONE_SHORT,Order done!,Заказ готов!
+ORDER_DONE,Done!,Выполнен!
+ORDER_PROGRESS,"%d / %d
+Reward %d","%d / %d
+Награда %d"
+TOAST_ORDER,"Order complete!
++%d gold","Заказ выполнен!
++%d золота"
+RESET_TITLE,Reset progress,Сброс прогресса
+RESET_DESC,Deletes the save and starts over. For testing.,Удаляет сохранение и начинает заново. Для тестов.
+SOUND_TITLE,Sound,Звук
+SOUND_DESC,Game sound effects.,Звуковые эффекты.
+LANGUAGE_TITLE,Language,Язык
+LANGUAGE_DESC,Tap to switch.,Нажмите для смены.
+EXPORT_TITLE,Playtest results,Результаты теста
+EXPORT_DESC,Copies the anonymous log so you can send it to the developer.,Копирует анонимный журнал для отправки разработчику.
+EXPORT_DONE,Copied events: %d,Скопировано событий: %d
+EXPORT_EMPTY,Nothing to copy yet.,Журнал пока пуст.
+RES_STONE,Stone,Камень
+RES_IRON_ORE,Iron Ore,Железная руда
+RES_CRYSTAL,Magic Crystal,Кристалл
+RES_IRON_INGOT,Iron Ingot,Железный слиток
+RES_WOOD_PLANK,Wood Plank,Доска
+RES_IRON_SWORD,Iron Sword,Железный меч
+BIN_IRON,Iron,Железо
+MACHINE_SMELTER,Smelter,Плавильня
+MACHINE_SMELTER_DESC,Iron Ore → Iron Ingot in 2 s. Ingots sell for 3× the ore price.,Руда → слиток за 2 с. Слиток втрое дороже руды.
+MACHINE_SORTER,Auto Sorter,Автосортировщик
+MACHINE_SORTER_DESC,Sorts every resource into its bin. Your factory runs on its own!,Сам раскладывает ресурсы. Фабрика работает без вас!
+UPGRADE_MINE_SPEED,Faster Mine,Быстрая шахта
+UPGRADE_MINE_SPEED_DESC,The mine produces every 1.2 s instead of 1.5 s.,Шахта выдаёт ресурс раз в 1.2 с вместо 1.5 с.
+ORDER_SMITH,Smith's Order,Заказ кузнеца
+ORDER_SMITH_DESC,Produce and sell 5 Iron Ingots.,Произведите и продайте 5 железных слитков.
+ORDER_SMITH_SHORT,Ingots,Слитки
+PLACEHOLDER_MINE,MINE,ШАХТА
+PLACEHOLDER_SELL,SELL,СБЫТ
+PLACEHOLDER_SORTER,SORTER,СОРТЕР

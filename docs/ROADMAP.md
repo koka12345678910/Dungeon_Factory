@@ -12,11 +12,16 @@ resource badges on bins, stronger selection, wordless first-sort tutorial with a
 switchable balance profiles (playtest 60/80/250/150), art pack 2 (belt tile, UI panels/buttons,
 progress bars, markers, sparkles, icon, splash), local JSONL analytics, Android export preset.
 
-Open (needs hardware/software on the PC or phones):
-- Install JDK 17 + Android SDK, build the debug APK (docs/ANDROID.md). Not built yet.
-- Run the device checklist on 2–3 budget phones.
-- Sound files for the existing hooks (`assets/audio/`).
-- First playtests → read events.jsonl → balance decision.
+Open (needs phones and people):
+- Run the device checklist (docs/ANDROID.md) on 2–3 budget phones. Never run on a phone yet.
+- Install build-tools 36.1.0, platforms/android-36, cmdline-tools/latest for normal editor exports.
+- First playtests → read the logs → balance decision.
+
+## 0.2.1 Final polish — done (2026-12-16), phone testing open
+
+Done: sounds with a saved on/off switch, hand pointer, textured order bar, dark panel, English/Russian,
+new analytics events with build version, log export (button + script), Android Back, debug APK,
+playtest guide (docs/PLAYTEST.md).
 
 ## 0.3 Content step (only after the core loop is validated)
 

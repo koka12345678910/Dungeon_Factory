@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1")
 id = &"crystal"
-display_name = "Magic Crystal"
+display_name = "RES_CRYSTAL"
 texture_path = "res://assets/resources/crystal.png"
 icon_path = "res://assets/ui/markers/crystal.png"
 sell_price = 6

@@ -3,9 +3,12 @@ extends Node2D
 ## Wordless first-sort guide: a bouncing pointer and a tap ring on the item, then on its bin.
 ## Purely visual; the rules (held item, paused mine) live in FactoryController.
 
-## Optional art (e.g. a pointing hand, tip at the bottom centre). Procedural arrow when missing.
+## Pointing hand with the fingertip at the bottom centre. Procedural arrow when the file is missing.
 const POINTER_TEXTURE := "res://assets/ui/tutorial_pointer.png"
 const RING_COLOR := Color(1, 0.9, 0.45)
+## On-screen height of the pointer art, and the gap between the fingertip and the target centre.
+const POINTER_HEIGHT := 120.0
+const TIP_GAP := 18.0
 
 var _item: ResourceItem
 var _bin: StorageBin
@@ -15,6 +18,8 @@ var _time := 0.0
 
 func _ready() -> void:
 	visible = false
+	# Above items (a selected item has z_index 1). A Node2D never takes input.
+	z_index = 2
 
 
 func start(item: ResourceItem, bin: StorageBin, input: SortingInput) -> void:
@@ -70,12 +75,14 @@ func _draw() -> void:
 	draw_arc(at, radius, 0.0, TAU, 40, Color(RING_COLOR, 1.0 - phase), 5.0, true)
 	# Pointer above the target, bobbing.
 	var bob := sin(_time * 6.0) * 9.0
-	var tip := at + Vector2(0, -52 + bob)
 	var texture := Art.texture(POINTER_TEXTURE)
 	if texture != null:
-		var size := Vector2(84, 84)
-		draw_texture_rect(texture, Rect2(tip - Vector2(size.x * 0.5, size.y), size), false)
+		var size := texture.get_size() * (POINTER_HEIGHT / texture.get_height())
+		var rect := Rect2(at + Vector2(-size.x * 0.5, -TIP_GAP - 12.0 + bob - size.y), size)
+		draw_texture_rect(texture, Rect2(rect.position + Vector2(5, 8), rect.size), false, Color(0, 0, 0, 0.4))
+		draw_texture_rect(texture, rect, false)
 		return
+	var tip := at + Vector2(0, -52 + bob)
 	var shadow := Vector2(3, 4)
 	for pass_index in 2:
 		var offset := shadow if pass_index == 0 else Vector2.ZERO

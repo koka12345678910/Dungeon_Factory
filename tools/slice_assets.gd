@@ -54,6 +54,9 @@ func _init() -> void:
 		_cut_sheet(spec)
 	_cut_belt()
 	_stitch_bar_panel()
+	_cut_pointer()
+	_cut_progress_bar()
+	_stitch_menu_panel()
 	_save_floor()
 	_save_app_icons()
 	quit()
@@ -236,3 +239,63 @@ func _keep_main_shape(image: Image) -> Rect2i:
 		max_y = maxi(max_y, y)
 	image.set_data(width, height, false, Image.FORMAT_RGBA8, data)
 	return Rect2i(min_x, min_y, max_x - min_x + 1, max_y - min_y + 1)
+
+
+# --- Part 3 -------------------------------------------------------------------------------------
+
+## Pointing hand: cropped and padded so the fingertip sits at the bottom centre.
+func _cut_pointer() -> void:
+	var source := _load("part3/tutorial/tutorial_pointer.png")
+	if source == null:
+		return
+	var image := source.get_region(_keep_main_shape(source))
+	var first := image.get_width()
+	var last := 0
+	for y in range(image.get_height() - maxi(1, image.get_height() / 50), image.get_height()):
+		for x in image.get_width():
+			if image.get_pixel(x, y).a > 0.8:
+				first = mini(first, x)
+				last = maxi(last, x)
+	var tip := (first + last + 1) / 2
+	var half := maxi(tip, image.get_width() - tip)
+	var padded := Image.create_empty(half * 2, image.get_height(), false, Image.FORMAT_RGBA8)
+	padded.blit_rect(image, Rect2i(Vector2i.ZERO, image.get_size()), Vector2i(half - tip, 0))
+	_save(_fit(padded, 256, false), "ui/tutorial_pointer")
+
+
+const PROGRESS_HEIGHT := 28
+## Thickness of the painted frame at PROGRESS_HEIGHT; the fill is inset by this much.
+const PROGRESS_FRAME := 5
+
+
+## Background: thin frame for 9-slice. Fill: the strip placed inside a transparent border of the
+## same size, so a ProgressBar draws it inside the frame.
+func _cut_progress_bar() -> void:
+	var background := _load("part3/progress_bars/progress_bar_background.png")
+	var fill := _load("part3/progress_bars/progress_bar_fill.png")
+	if background == null or fill == null:
+		return
+	background = background.get_region(_keep_main_shape(background))
+	var width := roundi(background.get_width() * float(PROGRESS_HEIGHT) / background.get_height())
+	background.resize(width, PROGRESS_HEIGHT, Image.INTERPOLATE_LANCZOS)
+	_save(background, "ui/progress/progress_empty")
+	fill = fill.get_region(_keep_main_shape(fill))
+	fill.resize(width - PROGRESS_FRAME * 2, PROGRESS_HEIGHT - PROGRESS_FRAME * 2, Image.INTERPOLATE_LANCZOS)
+	var padded := Image.create_empty(width, PROGRESS_HEIGHT, false, Image.FORMAT_RGBA8)
+	padded.blit_rect(fill, Rect2i(Vector2i.ZERO, fill.get_size()), Vector2i(PROGRESS_FRAME, PROGRESS_FRAME))
+	_save(padded, "ui/progress/progress_fill")
+
+
+## Dark sheet panel: keeps the four corner quadrants (the ornaments in the middle of each side
+## would stretch), so the result can be used as a 9-slice.
+func _stitch_menu_panel() -> void:
+	var source := _load("part3/panels/dark_ui_panel.png")
+	if source == null:
+		return
+	source = source.get_region(_keep_main_shape(source))
+	var part := Vector2i(Vector2(source.get_size()) * 0.3)
+	var stitched := Image.create_empty(part.x * 2, part.y * 2, false, Image.FORMAT_RGBA8)
+	for corner: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)]:
+		var from := corner * (source.get_size() - part)
+		stitched.blit_rect(source, Rect2i(from, part), corner * part)
+	_save(_fit(stitched, 200, false), "ui/panels/menu_panel_dark")

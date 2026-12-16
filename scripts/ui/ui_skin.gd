@@ -14,6 +14,14 @@ const TAB_ART := {
 }
 const BUTTON_CLOSE := "res://assets/ui/buttons/btn_close.png"
 const BUTTON_SETTINGS := "res://assets/ui/buttons/btn_settings.png"
+## Dark sheet panel with corner ornaments; texture border and content padding.
+const MENU_PANEL := "res://assets/ui/panels/menu_panel_dark.png"
+const MENU_MARGIN := 46.0
+const MENU_PADDING := Vector4(30, 30, 30, 30)
+const PROGRESS_EMPTY := "res://assets/ui/progress/progress_empty.png"
+const PROGRESS_FILL := "res://assets/ui/progress/progress_fill.png"
+## Frame thickness inside the progress art (see tools/slice_assets.gd).
+const PROGRESS_FRAME := 5.0
 
 
 ## 9-slice panel. `margin` = texture border kept unscaled, `padding` = space for the content.
@@ -38,6 +46,18 @@ static func apply_panel(control: Control, path: String, margin: float, padding: 
 	var box := panel(path, margin, padding, margin_vertical)
 	if box != null:
 		control.add_theme_stylebox_override(&"panel", box)
+
+
+## Textured progress bar: framed background, fill drawn inside the frame. Needs both files.
+static func apply_progress(bar: ProgressBar) -> bool:
+	var background := panel(PROGRESS_EMPTY, 12.0, Vector4.ZERO, 7.0)
+	var fill := panel(PROGRESS_FILL, PROGRESS_FRAME + 1.0, Vector4(PROGRESS_FRAME, 0, PROGRESS_FRAME, 0), 0.0)
+	if background == null or fill == null:
+		return false
+	bar.add_theme_stylebox_override(&"background", background)
+	bar.add_theme_stylebox_override(&"fill", fill)
+	bar.custom_minimum_size.y = background.texture.get_height()
+	return true
 
 
 ## Framed icon art on a flat button: the art already is the button.

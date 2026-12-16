@@ -7,6 +7,7 @@ extends SceneTree
 const MAIN_SCENE := "res://scenes/main/main.tscn"
 const TEST_SAVE := "user://test_savegame.json"
 const TEST_ANALYTICS := "user://test_analytics.jsonl"
+const TEST_SETTINGS := "user://test_settings.cfg"
 const DT := 1.0 / 60.0
 
 var _checks := 0
@@ -52,6 +53,16 @@ func _run_all() -> void:
 		test_hud_text_stays_inside_frames,
 		test_smelter_is_aligned_with_its_bin,
 		test_analytics_log,
+		test_sounds_play_and_mix,
+		test_sound_setting_persists,
+		test_translations_complete,
+		test_language_choice_and_switch,
+		test_build_slot_captions_fit,
+		test_order_bar_fills_smoothly,
+		test_tutorial_pointer_lets_taps_through,
+		test_analytics_device_events,
+		test_playtest_export,
+		test_back_button_closes_sheet,
 		test_runs_without_art,
 	]
 	for test in tests:
@@ -59,6 +70,8 @@ func _run_all() -> void:
 		_delete_save()
 		await test.call()
 	_delete_save()
+	# Let the audio thread drop sounds that were still playing, so exit reports no leftovers.
+	await create_timer(1.5).timeout
 	print("")
 	if _failures.is_empty():
 		print("ALL TESTS PASSED (%d checks in %d tests)" % [_checks, tests.size()])
@@ -86,6 +99,8 @@ func new_game(sequence: Array[StringName] = [], seed_value := 12345, options := 
 	game.tutorial_enabled = false
 	game.analytics_enabled = false
 	game.analytics_path = TEST_ANALYTICS
+	game.settings_path = TEST_SETTINGS
+	game.language_override = "en"
 	for key: String in options:
 		game.set(key, options[key])
 	root.add_child(game)
@@ -134,8 +149,9 @@ func first_on_belt(game: GameController) -> ResourceItem:
 
 func _delete_save() -> void:
 	SaveManager.new(TEST_SAVE).delete()
-	if FileAccess.file_exists(TEST_ANALYTICS):
-		DirAccess.remove_absolute(TEST_ANALYTICS)
+	for path: String in [TEST_ANALYTICS, TEST_SETTINGS]:
+		if FileAccess.file_exists(path):
+			DirAccess.remove_absolute(path)
 
 
 # --- Data and balance -----------------------------------------------------------------------
@@ -648,21 +664,38 @@ func test_safe_area_margins() -> void:
 
 ## Every visible label and button must lie inside the content area of its framed panel.
 func test_hud_text_stays_inside_frames() -> void:
-	var game := new_game()
-	game.economy.set_gold(1234567)
-	game.hud.open_sheet(HUD.Sheet.BUILD)
-	for i in 4:
-		await process_frame
-	for panel_name in ["TopBar", "BottomBar", "Sheet"]:
-		var panel := game.hud.get_node("%" + panel_name) as Control
-		var box := panel.get_theme_stylebox(&"panel")
-		var inner := panel.get_global_rect().grow_individual(-box.get_margin(SIDE_LEFT), -box.get_margin(SIDE_TOP),
-				-box.get_margin(SIDE_RIGHT), -box.get_margin(SIDE_BOTTOM)).grow(0.5)
-		for node in panel.find_children("*", "Control", true, false):
-			var control := node as Control
-			if control.is_visible_in_tree() and (control is Label or control is BaseButton):
-				check(inner.encloses(control.get_global_rect()), "%s inside %s (%s in %s)" % [control.name, panel_name, control.get_global_rect(), inner])
-	await end_game(game)
+	for language: String in GameSettings.LANGUAGES:
+		var game := new_game([], 1, {"language_override": language})
+		game.economy.set_gold(1234567)
+		for sheet: HUD.Sheet in [HUD.Sheet.BUILD, HUD.Sheet.UPGRADE, HUD.Sheet.ORDERS, HUD.Sheet.SETTINGS]:
+			game.hud.open_sheet(sheet)
+			game.hud._show_toast(tr("TOAST_ORDER") % 30)
+			for i in 4:
+				await process_frame
+			var screen := root.get_visible_rect().size.x
+			for panel_name in ["TopBar", "BottomBar", "Sheet", "Toast"]:
+				_check_inside(game, panel_name, screen, "%s sheet %d" % [language, sheet])
+		await end_game(game)
+
+
+func _check_inside(game: GameController, panel_name: String, screen_width: float, context: String) -> void:
+	var panel := game.hud.get_node("%" + panel_name) as Control
+	var box := panel.get_theme_stylebox(&"panel")
+	var outer := panel.get_global_rect()
+	# The toast is scaled by its pop-in animation, so compare in its unscaled rect.
+	if panel_name == "Toast":
+		panel.scale = Vector2.ONE
+		outer = panel.get_global_rect()
+	var inner := outer.grow_individual(-box.get_margin(SIDE_LEFT), -box.get_margin(SIDE_TOP),
+			-box.get_margin(SIDE_RIGHT), -box.get_margin(SIDE_BOTTOM)).grow(0.5)
+	check(outer.position.x >= -0.5 and outer.end.x <= screen_width + 0.5, "%s: %s fits the screen width (%s of %.0f)" % [context, panel_name, outer, screen_width])
+	for node in panel.find_children("*", "Control", true, false):
+		var control := node as Control
+		if not control.is_visible_in_tree() or not (control is Label or control is BaseButton or control is ProgressBar):
+			continue
+		check(inner.encloses(control.get_global_rect()), "%s: %s inside %s (%s in %s)" % [context, control.name, panel_name, control.get_global_rect(), inner])
+		var need := control.get_minimum_size()
+		check(control.size.x >= need.x - 0.5 and control.size.y >= need.y - 0.5, "%s: %s text not clipped" % [context, control.name])
 
 
 func test_smelter_is_aligned_with_its_bin() -> void:
@@ -719,9 +752,235 @@ func test_analytics_log() -> void:
 	check(FileAccess.get_file_as_string(TEST_ANALYTICS) == text, "disabled analytics writes nothing")
 
 
+# --- Sound ----------------------------------------------------------------------------------
+
+const SOUND_EVENTS: Array[StringName] = [&"select", &"sort_ok", &"sort_error", &"sell", &"build", &"upgrade",
+		&"order_complete", &"click"]
+
+
+func test_sounds_play_and_mix() -> void:
+	var game := new_game()
+	var sfx := game.sfx_player
+	var peaks: Array[float] = []
+	for event in SOUND_EVENTS:
+		var stream := sfx._find_stream(event) as AudioStreamOggVorbis
+		check(stream != null, "sound %s present" % event)
+		if stream != null:
+			check(stream.get_length() < 1.5, "%s is short" % event)
+			peaks.append(_peak(stream))
+	peaks.sort()
+	var worst := 0.0
+	for i in mini(SfxPlayer.VOICES, peaks.size()):
+		worst += peaks[peaks.size() - 1 - i]
+	worst *= db_to_linear(SfxPlayer.VOICE_VOLUME_DB)
+	check(worst > 0.0 and worst < 1.0, "loudest voices together cannot clip (peak %.2f)" % worst)
+	check(sfx.play(&"sell", 1000), "sell plays")
+	check(not sfx.play(&"sell", 1050), "sell repeated within 120 ms is dropped")
+	check(sfx.play(&"sort_ok", 1050), "a different sound still plays")
+	check(sfx.play(&"sell", 1200), "sell plays again later")
+	var playing := sfx.playing_events()
+	check(playing.count(&"sell") == 1 and playing.count(&"sort_ok") == 1, "two effects at once, no stacked copies (%s)" % [playing])
+	check(not sfx.play(&"no_such_sound"), "missing file is ignored")
+	await end_game(game)
+
+
+func test_sound_setting_persists() -> void:
+	var game := new_game()
+	check(game.settings.sound_enabled and game.sfx_player.enabled, "sound on by default")
+	game.set_sound_enabled(false)
+	check(not game.sfx_player.play(&"sell"), "muted: nothing plays")
+	check(game.sfx_player.playing_events().is_empty(), "muting stops voices")
+	await end_game(game)
+	var again := new_game()
+	check(not again.settings.sound_enabled and not again.sfx_player.enabled, "mute restored after restart")
+	again.save_manager.delete()  # what "Reset progress" removes
+	check(not GameSettings_load(TEST_SETTINGS).sound_enabled, "reset progress keeps the sound setting")
+	again.set_sound_enabled(true)
+	check(again.sfx_player.play(&"sell"), "sound back on")
+	await end_game(again)
+
+
+func GameSettings_load(path: String) -> GameSettings:
+	var settings := GameSettings.new(path)
+	settings.load_settings()
+	return settings
+
+
+func _peak(stream: AudioStreamOggVorbis) -> float:
+	var playback := stream.instantiate_playback()
+	playback.start(0.0)
+	var peak := 0.0
+	for frame in playback.mix_audio(1.0, int(stream.get_length() * AudioServer.get_mix_rate())):
+		peak = maxf(peak, maxf(absf(frame.x), absf(frame.y)))
+	return peak
+
+
+# --- Localization ---------------------------------------------------------------------------
+
+func test_translations_complete() -> void:
+	var file := FileAccess.open("res://data/i18n/strings.csv", FileAccess.READ)
+	var header := file.get_csv_line()
+	check(header.size() == 3 and header[1] == "en" and header[2] == "ru", "columns keys,en,ru")
+	var keys: Array[String] = []
+	var specifier := RegEx.create_from_string("%[+.0-9]*[dsf]")
+	while not file.eof_reached():
+		var row := file.get_csv_line()
+		if row.size() < 3 or row[0] == "":
+			continue
+		keys.append(row[0])
+		check(row[1] != "" and row[2] != "", "%s translated to both languages" % row[0])
+		var en := specifier.search_all(row[1]).map(func(m: RegExMatch) -> String: return m.get_string())
+		var ru := specifier.search_all(row[2]).map(func(m: RegExMatch) -> String: return m.get_string())
+		check(en == ru, "%s keeps the same placeholders" % row[0])
+	var data := GameData.load_from_disk()
+	var used: Array[String] = []
+	for def: ResourceDefinition in data.resources.values():
+		used.append(def.display_name)
+	for def: MachineDefinition in data.machines.values():
+		used.append_array([def.display_name, def.description])
+	for def: UpgradeDefinition in data.upgrades.values():
+		used.append_array([def.display_name, def.description])
+	for def: OrderDefinition in data.orders.values():
+		used.append_array([def.display_name, def.description, def.short_label])
+	for key in used:
+		check(keys.has(key), "data text %s is in strings.csv" % key)
+	check(data.machines.has(&"smelter") and data.resources.has(&"iron_ore"), "ids stay untranslated")
+
+
+func test_language_choice_and_switch() -> void:
+	check(GameSettings.pick_language("", "ru") == "ru", "supported system language is used")
+	check(GameSettings.pick_language("", "de") == "en", "other system languages fall back to English")
+	check(GameSettings.pick_language("en", "ru") == "en", "the player's choice wins")
+	check(str(ProjectSettings.get_setting("internationalization/locale/fallback")) == "en", "English is the fallback")
+	var game := new_game()
+	game.hud.open_sheet(HUD.Sheet.SETTINGS)
+	check(tr("TAB_BUILD") == "Build", "English texts")
+	var title := game.factory.slots[&"smelter_slot"].caption
+	check(tr(title) == "Smelter", "slot caption translates")
+	game.set_language("ru")
+	await process_frame
+	check(tr("TAB_BUILD") == "Стройка" and tr(title) == "Плавильня", "switching to Russian")
+	check((game.hud.get_node("%OrderLabel") as Label).text.begins_with("Слитки"), "composed HUD text rebuilt")
+	await end_game(game)
+	var again := new_game([], 1, {"language_override": ""})
+	check(TranslationServer.get_locale().begins_with("ru"), "language restored after restart")
+	again.set_language("en")
+	await end_game(again)
+
+
+func test_build_slot_captions_fit() -> void:
+	var game := new_game()
+	var font := ThemeDB.fallback_font
+	for language: String in GameSettings.LANGUAGES:
+		TranslationServer.set_locale(language)
+		for slot: BuildSlot in game.factory.slots.values():
+			var text := tr(slot.caption)
+			var size := BuildSlot.fit_font_size(font, text, 22, slot.display_size.x - 10.0)
+			check(size >= 16 and font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x <= slot.display_size.x - 10.0,
+					"%s caption '%s' fits its slot at %d px" % [language, text, size])
+	TranslationServer.set_locale("en")
+	await end_game(game)
+
+
+# --- New art --------------------------------------------------------------------------------
+
+func test_order_bar_fills_smoothly() -> void:
+	var game := new_game()
+	var bar := game.hud.get_node("%OrderBar") as ProgressBar
+	check(bar.get_theme_stylebox(&"fill") is StyleBoxTexture, "textured fill in use")
+	check(bar.value == 0.0 and bar.max_value == 5.0, "empty at the start")
+	for i in 5:
+		game.orders.record_sale(&"iron_ingot")
+	# Step the tween by hand: real timers depend on how long a frame takes.
+	game.hud._bar_tween.custom_step(0.12)
+	check(bar.value > 0.0 and bar.value < 5.0, "slides towards the new value (%.2f)" % bar.value)
+	game.hud._bar_tween.custom_step(1.0)
+	check(is_equal_approx(bar.value, 5.0), "full at 100%%")
+	await end_game(game)
+
+
+func test_tutorial_pointer_lets_taps_through() -> void:
+	var game := new_game([], 1, {"tutorial_enabled": true})
+	for i in 3:
+		await process_frame
+	var guide := game.factory.get_node("TutorialGuide")
+	check(Art.texture(TutorialGuide.POINTER_TEXTURE) != null, "hand art present")
+	check(not guide is Control and guide.get_child_count() == 0, "pointer has nothing that can take input")
+	var item := game.factory.tutorial_item
+	var press := InputEventMouseButton.new()
+	press.button_index = MOUSE_BUTTON_LEFT
+	press.pressed = true
+	press.position = game.factory.get_global_transform_with_canvas() * item.sim_position
+	root.push_input(press, true)
+	await process_frame
+	check(game.factory.input.selected == item, "a real tap under the pointer selects the item")
+	await end_game(game)
+
+
+# --- Device events and export ---------------------------------------------------------------
+
+func _events() -> Array[Dictionary]:
+	var list: Array[Dictionary] = []
+	for line in FileAccess.get_file_as_string(TEST_ANALYTICS).split("\n", false):
+		var record: Variant = JSON.parse_string(line)
+		if record is Dictionary:
+			list.append(record)
+	return list
+
+
+func test_analytics_device_events() -> void:
+	var game := new_game([], 5, {"tutorial_enabled": true, "analytics_enabled": true})
+	var item := game.factory.tutorial_item
+	run(game, 3.0)
+	game.factory.input.handle_tap(item.sim_position)
+	game.factory.input.handle_tap(bin(game, &"bin_stone").position)
+	run(game, 12.0)
+	game.hud._on_tab_pressed(HUD.Sheet.BUILD)
+	game.hud._on_tab_pressed(HUD.Sheet.BUILD)
+	game.factory.build_slot_tapped.emit(&"smelter_slot")
+	game._notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+	game._notification(Node.NOTIFICATION_APPLICATION_RESUMED)
+	await end_game(game)
+	var by_name := {}
+	var all_versioned := true
+	for record in _events():
+		by_name[record.event] = by_name.get(record.event, []) + [record]
+		all_versioned = all_versioned and record.get("version", "") == "0.2.1" and str(record.get("session", "")).length() == 16
+	check(all_versioned, "every event carries the build version and the session id")
+	check(by_name.has("tutorial_completed") and absf(by_name.tutorial_completed[0].tutorial_duration - 3.0) < 0.1,
+			"tutorial_completed with its duration")
+	check(by_name.has("resource_missed") and by_name.resource_missed[0].has("resource"), "resource_missed")
+	var sources: Array = by_name.get("build_menu_opened", []).map(func(r: Dictionary) -> String: return r.source)
+	check(sources == ["tab", "slot"], "build_menu_opened from tab and slot, not on close (%s)" % [sources])
+	check(by_name.has("app_paused") and by_name.has("app_resumed"), "pause and resume logged")
+
+
+func test_playtest_export() -> void:
+	var game := new_game([], 1, {"analytics_enabled": true})
+	var count := game.export_playtest_log()
+	check(count == 1, "export returns the recorded events (%d)" % count)
+	for i in 50:
+		game.analytics.log_event(&"sort_success", {"resource": "stone"})
+	check(game.export_playtest_log() == 51, "all events exported")
+	var cut := game.analytics.read_log(1000)
+	check(cut.to_utf8_buffer().size() <= 1000 and cut.begins_with("{") and cut.ends_with("}\n"), "long logs are cut on a line boundary")
+	await end_game(game)
+
+
+func test_back_button_closes_sheet() -> void:
+	check(ProjectSettings.get_setting("application/config/quit_on_go_back") == false, "Android back is handled by the game")
+	var game := new_game()
+	game.hud.open_sheet(HUD.Sheet.SETTINGS)
+	game._notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	check(not game.hud.is_sheet_open(), "back closes the open sheet")
+	await end_game(game)
+
+
 func test_runs_without_art() -> void:
 	Art.placeholders_only = true
-	var game := new_game([], 12345, {"tutorial_enabled": true})
+	var game := new_game([], 12345, {"tutorial_enabled": true, "language_override": "ru"})
+	await process_frame
+	game.hud.open_sheet(HUD.Sheet.SETTINGS)
 	game.factory.end_tutorial()
 	game.economy.set_gold(600)
 	game.try_build(&"smelter")

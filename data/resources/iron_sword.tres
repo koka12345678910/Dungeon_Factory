@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1")
 id = &"iron_sword"
-display_name = "Iron Sword"
+display_name = "RES_IRON_SWORD"
 texture_path = "res://assets/resources/iron_sword.png"
 icon_path = "res://assets/ui/markers/iron_sword.png"
 sell_price = 35

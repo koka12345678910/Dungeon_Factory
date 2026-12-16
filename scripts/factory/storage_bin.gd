@@ -86,7 +86,7 @@ func _draw() -> void:
 		var grow := 1.0 + (0.12 * sin(_pulse * 6.0) if _highlighted else 0.0)
 		draw_texture_rect(Art.glow_texture(), Rect2(-display_size * 0.95 * grow, display_size * 1.9 * grow), false,
 				Color(1, 0.8, 0.3, alpha))
-	Art.draw_sprite(self, texture_path, Vector2.ZERO, display_size, color, label)
+	Art.draw_sprite(self, texture_path, Vector2.ZERO, display_size, color, tr(label))
 	_draw_marker()
 
 

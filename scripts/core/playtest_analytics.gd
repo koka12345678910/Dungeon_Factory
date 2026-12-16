@@ -3,18 +3,24 @@ extends RefCounted
 ## Local playtest event log: one JSON object per line (JSONL) in user://analytics/events.jsonl.
 ## No network, no SDK, no personal data: no device ids, names, accounts, IP or location.
 ## Each line: {"event", "t" (seconds since session start), "session" (random id made at start),
-## "gold", ...event-specific game values}. See docs/TECHNICAL_DESIGN.md for the event list.
+## "version" (build), "gold", ...event values}. See docs/TECHNICAL_DESIGN.md for the event list.
+## Every line is written and closed at once, so a killed app loses at most the event being written.
+## "session_ended" may still be missing then: use the last line's "t" as the session length.
 ##
 ## Get the file from a test phone:
 ##   adb shell run-as <package> cat files/analytics/events.jsonl > events.jsonl
 
 const DEFAULT_PATH := "user://analytics/events.jsonl"
+## Largest text returned by read_log() (newest lines win): fits the Android clipboard.
+const EXPORT_BYTES := 200_000
 ## When the log grows past this it is moved to events.old.jsonl (one previous file kept).
 const MAX_BYTES := 2_000_000
 
 var enabled := true
 var path := DEFAULT_PATH
 var session_id := ""
+## Build version written into every event.
+var build_version := ""
 var session_open := false
 ## Events written in this session (for tests and the session summary).
 var event_count := 0
@@ -58,12 +64,28 @@ func elapsed() -> float:
 func log_event(event: StringName, params: Dictionary = {}) -> void:
 	if not enabled:
 		return
-	var record := {"event": String(event), "t": snappedf(elapsed(), 0.001), "session": session_id}
+	var record := {"event": String(event), "t": snappedf(elapsed(), 0.001), "session": session_id, "version": build_version}
 	if _context.is_valid():
 		record.merge(_context.call(), true)
 	record.merge(params, true)
 	if _append_line(JSON.stringify(record)):
 		event_count += 1
+
+
+## The log as text for export (previous file first), cut to the newest EXPORT_BYTES on a line
+## boundary. Empty when nothing was recorded.
+func read_log(max_bytes := EXPORT_BYTES) -> String:
+	var text := ""
+	for file_path: String in [path.get_basename() + ".old.jsonl", path]:
+		if FileAccess.file_exists(file_path):
+			text += FileAccess.get_file_as_string(file_path)
+	var bytes := text.to_utf8_buffer()
+	if bytes.size() <= max_bytes:
+		return text
+	var start := bytes.size() - max_bytes
+	while start < bytes.size() and bytes[start - 1] != 10:
+		start += 1
+	return bytes.slice(start).get_string_from_utf8()
 
 
 func _append_line(line: String) -> bool:

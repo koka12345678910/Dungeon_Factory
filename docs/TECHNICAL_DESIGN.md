@@ -15,7 +15,7 @@ Main (Node, GameController)            scenes/main/main.tscn
 │  ├─ SmelterSlot / SorterSlot (BuildSlot) → machine scene added as child when built
 │  ├─ TradingStation
 │  ├─ Items (ResourceItem nodes, created in code)
-│  ├─ TutorialGuide (wordless pointer for the first sort)
+│  ├─ TutorialGuide (wordless hand pointer for the first sort)
 │  ├─ Fx (FxLayer: popups + pooled coin and sparkle particles)
 │  └─ SortingInput (two-tap input, selection, duplicate-tap filter)
 ├─ HUD (CanvasLayer)                   scenes/ui/hud.tscn + main_theme.tres (+ UiSkin textures)
@@ -29,7 +29,9 @@ Main (Node, GameController)            scenes/main/main.tscn
 | `core/game_controller.gd` | builds systems, atomic purchases, upgrades, save/load, autosave, analytics events, tutorial start |
 | `core/game_data.gd` | loads all `.tres` from `data/` (export-safe), applies the balance profile |
 | `core/balance_config.gd` / `balance_profile.gd` | tuning numbers / playtest overrides (gold, costs) |
-| `core/playtest_analytics.gd` | local JSONL event log |
+| `core/playtest_analytics.gd` | local JSONL event log, export text |
+| `core/game_settings.gd` | sound and language preferences (`user://settings.cfg`) |
+| `core/sfx_player.gd` | 4 voices; one per event, repeats rate-limited, mute |
 | `core/art.gd` | null-safe texture loading, placeholder drawing, glow/checker textures |
 | `economy/economy_manager.gd` | int gold, can_afford/try_spend/add, `gold_changed`, income/s window |
 | `economy/order_manager.gd` | order progress, reward paid once |
@@ -109,23 +111,39 @@ Switch: set `profile` in balance.tres, or run with `-- --balance=v0_1_original`.
 ## Playtest analytics
 
 `user://analytics/events.jsonl` (rotates to `events.old.jsonl` over 2 MB). One JSON object per
-line: `event`, `t` (seconds since session start), `session` (random hex made at launch), `gold`,
-plus event fields. No device ids, names, accounts, locale or network. Events:
+line: `event`, `t` (seconds since session start), `session` (random hex made at launch), `version`
+(build), `gold`, plus event fields. No device ids, names, accounts, location or network. Events:
 
 | Event | Extra fields |
 |---|---|
-| session_started | reason (launch/resume), version, platform, balance, new_game, machines, upgrades, mine_interval, counters |
+| session_started | reason (launch/resume), language, debug_build, sound, platform, balance, new_game, machines, upgrades, mine_interval, counters |
 | first_resource_selected | resource, tutorial |
 | first_sort_completed | resource, tutorial |
 | sort_success / sort_failed | resource, manual_sorted / bin (manual sorting only) |
 | smelter_built / sorter_built | cost |
 | mine_upgraded | upgrade, cost, mine_interval |
 | order_completed | order, reward |
-| session_ended | reason (pause/close/reset) + same fields as session_started |
+| session_ended | reason (pause/close/back/reset) + same fields as session_started |
+| tutorial_completed | tutorial_duration (simulation seconds; only when sorted by hand) |
+| resource_missed | resource, missed_total (item reached the end of the belt) |
+| build_menu_opened | source (tab/slot) |
+| app_paused / app_resumed | — |
 
-"first_*" are per session. Disabled by `-- --no-analytics` or `--no-save`. Read from a phone:
-`adb shell run-as com.dungeonfactory.prototype cat files/analytics/events.jsonl > events.jsonl`
-(debug builds only).
+"first_*" are per session. Disabled by `-- --no-analytics` or `--no-save`. Each line is flushed as
+it is written; `session_ended` can be missing after a forced kill. Export: Settings → Playtest results
+(clipboard, newest 200 KB) or `tools/pull_analytics.ps1` (USB, debug builds). See docs/PLAYTEST.md.
+
+## Settings, sound, language
+
+- `GameSettings` keeps `sound_enabled` and `language` apart from the save, so reset does not clear them.
+- `SfxPlayer`: VOICE_VOLUME_DB −1 dB; the same event restarts its own voice and is dropped if it
+  repeats within 80 ms (sell 120 ms, sort_error 150 ms); different events play together. A test checks
+  that the four loudest files together stay below 0 dBFS.
+- Texts: `data/i18n/strings.csv` (keys,en,ru) → Godot Translation resources; fallback `en`. Data files
+  hold keys in display_name / description / short_label; ids stay untranslated. Controls translate
+  automatically; composed and custom-drawn texts use `tr()` and refresh on
+  `NOTIFICATION_TRANSLATION_CHANGED`. Check: `-- --lang=ru`. Re-import after editing the CSV.
+- Android Back (`quit_on_go_back=false`): closes the open sheet, otherwise saves and quits.
 
 ## Extending
 
@@ -137,15 +155,18 @@ plus event fields. No device ids, names, accounts, locale or network. Events:
 
 ## Tests
 
-`tests/run_tests.gd` (33 tests, 207 checks): data, active and rollback balance profiles, economy,
+`tests/run_tests.gd` (43 tests, 686 checks): data, active and rollback balance profiles, economy,
 spawn timing, blocked exit, spacing, manual sort, two-tap input, touch de-duplication, unsorted price,
 double-sale guard, tutorial, smelter + queue overflow, atomic build (missing scene, wrong scene
 refund, occupied slot), HUD text inside its frames, smelter aligned with its bin, multi-input recipe, sorter price, automation over 90 s, upgrade, order once,
 save/load, save never lost (write/rename failure, damaged file, crash leftover), game restore from
-backup, reset, safe-area math, analytics log (all 10 events, no personal fields), placeholder art.
+backup, reset, safe-area math, analytics log (no personal fields), sound mixing and setting, translations
+(completeness, choice, switching, fit in both languages on every sheet), order bar, tutorial pointer
+(taps pass through), device events, log export, Back button, placeholder art.
 
 ## Known limitations
 
 - Multi-input machines share one queue; a queue full of one input could block (fix with the forge).
-- No audio files yet (hooks are in place). Default font only.
+- Default font only. Settings has four cards and no scroll: a fifth would need one.
+- Sound levels were checked numerically, not by ear on a phone speaker.
 - Safe area / pause / performance were checked on desktop only; device checks are in docs/ANDROID.md.

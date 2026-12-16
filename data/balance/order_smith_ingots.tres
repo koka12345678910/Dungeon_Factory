@@ -5,9 +5,9 @@
 [resource]
 script = ExtResource("1")
 id = &"smith_ingots"
-display_name = "Smith's Order"
-description = "Produce and sell 5 Iron Ingots."
-short_label = "Ingots"
+display_name = "ORDER_SMITH"
+description = "ORDER_SMITH_DESC"
+short_label = "ORDER_SMITH_SHORT"
 resource_id = &"iron_ingot"
 amount = 5
 reward = 30

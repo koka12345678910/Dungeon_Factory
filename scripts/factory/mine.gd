@@ -72,7 +72,7 @@ func _pick_resource() -> StringName:
 
 
 func _draw() -> void:
-	Art.draw_sprite(self, TEXTURE, Vector2.ZERO, display_size, Color("6b5a7a"), "MINE")
+	Art.draw_sprite(self, TEXTURE, Vector2.ZERO, display_size, Color("6b5a7a"), tr("PLACEHOLDER_MINE"))
 
 
 func _play_bump() -> void:

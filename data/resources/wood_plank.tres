@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1")
 id = &"wood_plank"
-display_name = "Wood Plank"
+display_name = "RES_WOOD_PLANK"
 texture_path = "res://assets/resources/wood_plank.png"
 icon_path = "res://assets/ui/markers/wood_plank.png"
 sell_price = 3

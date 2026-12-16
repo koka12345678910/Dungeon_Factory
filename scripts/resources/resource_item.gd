@@ -66,7 +66,7 @@ func _draw() -> void:
 		_draw_selection()
 	if definition != null:
 		Art.draw_sprite(self, definition.texture_path, Vector2.ZERO, Vector2(SIZE, SIZE),
-				definition.color, definition.display_name.left(1), true)
+				definition.color, tr(definition.display_name).left(1), true)
 
 
 ## Warm glow, a pulsing ring and two rotating arcs: readable at a glance on a busy belt.

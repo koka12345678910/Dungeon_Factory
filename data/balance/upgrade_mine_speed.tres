@@ -5,8 +5,8 @@
 [resource]
 script = ExtResource("1")
 id = &"mine_speed"
-display_name = "Faster Mine"
-description = "The mine produces every 1.2 s instead of 1.5 s."
+display_name = "UPGRADE_MINE_SPEED"
+description = "UPGRADE_MINE_SPEED_DESC"
 icon_path = "res://assets/ui/upgrade.png"
 cost = 100
 required_machine = &"sorter"

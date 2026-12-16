@@ -9,7 +9,10 @@ signal item_sold(resource_id: StringName, price: int)
 signal item_sorted(resource_id: StringName, manual: bool)
 signal item_selected(resource_id: StringName)
 signal sort_failed(resource_id: StringName, bin_id: StringName)
-signal tutorial_finished
+## by_player = the tutorial item was sorted by hand (not ended some other way).
+signal tutorial_finished(by_player: bool)
+## An item reached the end of the belt unsorted.
+signal item_missed(resource_id: StringName)
 signal build_slot_tapped(slot_id: StringName)
 signal field_tapped
 signal sfx(event: StringName)
@@ -40,6 +43,8 @@ var _next_item_id := 1
 ## While true the mine does not produce (first-sort tutorial).
 var mine_paused := false
 var tutorial_item: ResourceItem = null
+## Simulation seconds the current (or last) tutorial has been running.
+var tutorial_time := 0.0
 
 @onready var conveyor: ConveyorController = $Conveyor
 @onready var mine: Mine = $Mine
@@ -89,6 +94,8 @@ func step(delta: float) -> void:
 	for item in _items:
 		item.store_previous_position()
 	economy.tick(delta)
+	if tutorial_item != null:
+		tutorial_time += delta
 	var mined := mine.step(delta, conveyor.can_accept_new_item() and not mine_paused)
 	if mined != &"":
 		_spawn_on_conveyor(mined)
@@ -195,7 +202,7 @@ func try_manual_sort(item: ResourceItem, bin: StorageBin) -> bool:
 	_fx.sparkle_burst(bin.position + Vector2(0, -20))
 	stats.manual_sorted += 1
 	if item == tutorial_item:
-		end_tutorial()
+		end_tutorial(true)
 	item_sorted.emit(item.definition.id, true)
 	sfx.emit(&"sort_ok")
 	return true
@@ -305,6 +312,7 @@ func _ship_product(resource_id: StringName, machine: ProcessingMachine) -> void:
 
 func _send_unsorted_to_station(item: ResourceItem) -> void:
 	stats.sold_unsorted += 1
+	item_missed.emit(item.definition.id)
 	_fly(item, station.intake_position(), FLY_UNSORTED, STATION_ID,
 			_on_reached_station.bind(data.balance.unsorted_sell_price))
 
@@ -378,7 +386,7 @@ func place_machine(machine_id: StringName, slot_id: StringName, animate := true)
 		if bin.output_slot_id == slot_id:
 			conveyor.add_feed_belt(bin.position + Vector2(0, 40), machine_point(machine, machine.input_offset))
 	if animate:
-		_fx.popup_text(slot.position + Vector2(0, -100), "Built!", Color(0.6, 1, 0.5), 36)
+		_fx.popup_text(slot.position + Vector2(0, -100), tr("POPUP_BUILT"), Color(0.6, 1, 0.5), 36)
 		_fx.coin_burst(slot.position)
 		_fx.sparkle_burst(slot.position)
 		sfx.emit(&"build")
@@ -398,6 +406,7 @@ func start_tutorial(resource_id: StringName, hold_distance: float) -> ResourceIt
 	if item == null:
 		return null
 	tutorial_item = item
+	tutorial_time = 0.0
 	mine_paused = true
 	mine.restart_timer()
 	conveyor.hold_at = hold_distance
@@ -409,14 +418,14 @@ func is_tutorial_active() -> bool:
 	return tutorial_item != null
 
 
-func end_tutorial() -> void:
+func end_tutorial(by_player := false) -> void:
 	if tutorial_item == null:
 		return
 	tutorial_item = null
 	mine_paused = false
 	conveyor.hold_at = INF
 	_guide.stop()
-	tutorial_finished.emit()
+	tutorial_finished.emit(by_player)
 
 
 func _on_gold_changed(gold: int, _change: int) -> void:

@@ -24,6 +24,7 @@ func _run() -> void:
 	_game.save_path = SAVE
 	_game.autosave_enabled = false
 	_game.analytics_enabled = false
+	_game.settings_path = "user://capture_settings.cfg"
 	root.add_child(_game)
 	await _wait(2.5)
 	await _shot("01_tutorial_tap_item")
@@ -59,9 +60,12 @@ func _run() -> void:
 	await _wait(0.4)
 	await _shot("07_upgrade_sheet")
 	_game.hud.close_sheet()
-	for i in 4:
+	for i in 3:
 		_game.orders.record_sale(&"iron_ingot")
-	_game.orders.record_sale(&"iron_ingot")
+	await _wait(0.6)
+	await _shot("07b_order_progress")
+	for i in 2:
+		_game.orders.record_sale(&"iron_ingot")
 	await _wait(0.4)
 	await _shot("08_order_complete")
 

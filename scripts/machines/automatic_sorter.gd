@@ -25,7 +25,7 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
-	Art.draw_sprite(self, get_texture_path(), Vector2.ZERO, display_size, get_color(), "SORTER")
+	Art.draw_sprite(self, get_texture_path(), Vector2.ZERO, display_size, get_color(), tr("PLACEHOLDER_SORTER"))
 	var alpha := 0.3 + 0.12 * sin(_time * 3.0) + _flash * 0.6
 	draw_texture_rect(Art.glow_texture(), Rect2(Vector2(-42, -92), Vector2(84, 84)), false,
 			Color(0.8, 0.45, 1.0, alpha))

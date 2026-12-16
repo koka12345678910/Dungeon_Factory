@@ -23,4 +23,4 @@ func play_sale() -> void:
 
 
 func _draw() -> void:
-	Art.draw_sprite(self, TEXTURE, Vector2.ZERO, display_size, Color(0.85, 0.65, 0.2), "SELL")
+	Art.draw_sprite(self, TEXTURE, Vector2.ZERO, display_size, Color(0.85, 0.65, 0.2), tr("PLACEHOLDER_SELL"))

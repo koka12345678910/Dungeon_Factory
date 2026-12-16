@@ -1,4 +1,4 @@
-# Game Design — Prototype 0.2 (playtest build)
+# Game Design — Prototype 0.2.1 (playtest build)
 
 **Pitch:** run an underground fantasy factory. Sort resources from the mine by hand, then buy machines
 until the factory runs itself. Fun = watching constant motion turn into a self-running system.
@@ -44,8 +44,8 @@ Analytics records the active profile id in every session_started.
 
 1. At launch a **Stone** appears immediately (predictable, always the same) and stops near the top of the
    belt; the mine pauses, nothing is lost by waiting.
-2. A bouncing arrow + tap ring points at the stone. No text.
-3. After the tap the arrow moves to the stone bin, which pulses. Wrong bin = normal error feedback.
+2. A bouncing pointing hand + tap ring points at the stone. No text.
+3. After the tap the hand moves to the stone bin, which pulses. Wrong bin = normal error feedback.
 4. Correct sort → tutorial ends, mine resumes, `tutorial_done` is saved, never shown again.
 
 Afterwards the hint line shows one short line only when something can be bought now
@@ -61,8 +61,16 @@ Afterwards the hint line shows one short line only when something can be bought 
 
 Bots never mis-sort, skip the tutorial and buy instantly, so real players will be slower.
 
+## Languages and sound
+
+English (fallback) and Russian; the system language is used when supported, and the player can switch
+in settings. Short effects for select, sort, sell, build, upgrade, order and buttons; one on/off switch.
+
+## Designer decisions for 0.2.1
+
+- Keep the 0.2 balance; unsorted items stay at 1 gold; do not raise prices to stretch playtime.
+- 2–3 minutes of content is enough to test the first loop. More content is 0.3, after playtests.
+
 ## Open design questions
 
-- All content ends after ~2–3 minutes: raise prices, or is that enough for the first playtest?
-- Should unsorted items be worth 0 to make manual play matter more?
 - Belt speed vs. comfortable tapping on small phones — needs device testing.

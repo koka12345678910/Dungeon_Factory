@@ -1,10 +1,14 @@
 class_name HUD
 extends CanvasLayer
-## Top bar (gold, income, order), onboarding hint, toast, and the Build / Upgrade / Orders sheets.
-## Reads game state through GameController and updates only from signals.
+## Top bar (gold, income, order), onboarding hint, toast, and the Build / Upgrade / Orders / Settings
+## sheets. Reads game state through GameController and updates only from signals.
+## Texts are translation keys (data/i18n/strings.csv); composed ones use tr() and are rebuilt on
+## NOTIFICATION_TRANSLATION_CHANGED.
 
 signal play_area_changed(area: Rect2)
 signal sfx(event: StringName)
+## The player opened the Build sheet; `source` = "tab" or "slot".
+signal build_menu_opened(source: String)
 
 enum Sheet { NONE, BUILD, UPGRADE, ORDERS, SETTINGS }
 
@@ -13,9 +17,12 @@ const ICON_BUILD := "res://assets/ui/hammer.png"
 const ICON_UPGRADE := "res://assets/ui/upgrade.png"
 const ICON_ORDER := "res://assets/ui/order.png"
 const ICON_SETTINGS := "res://assets/ui/gear.png"
+const ICON_SOUND := "res://assets/ui/buttons/btn_sound.png"
 const ICON_CHEST := "res://assets/ui/chest.png"
 ## Vertical room kept free under the top bar for the hint text.
 const HINT_SPACE := 70.0
+const LANGUAGE_NAMES := {"en": "English", "ru": "Русский"}
+const ORDER_FILL_TIME := 0.35
 
 var _game: GameController
 var _sheet := Sheet.NONE
@@ -25,6 +32,8 @@ var _reset_armed := false
 var _coin_tween: Tween
 var _toast_tween: Tween
 var _toast_burst: CPUParticles2D
+var _bar_tween: Tween
+var _card_bar: ProgressBar
 
 @onready var _safe_area: Control = $SafeArea
 @onready var _top_bar: Control = %TopBar
@@ -53,10 +62,12 @@ func setup(game: GameController) -> void:
 	game.orders.progress_changed.connect(func(_progress: int, _target: int) -> void: _refresh())
 	game.orders.completed.connect(_on_order_completed)
 	game.progress_changed.connect(_refresh)
-	game.factory.build_slot_tapped.connect(func(_slot_id: StringName) -> void: open_sheet(Sheet.BUILD))
+	game.factory.build_slot_tapped.connect(func(_slot_id: StringName) -> void:
+		open_sheet(Sheet.BUILD)
+		build_menu_opened.emit("slot"))
 	game.factory.field_tapped.connect(_on_field_tapped)
 	game.factory.item_sorted.connect(func(_id: StringName, _manual: bool) -> void: _update_hint())
-	game.factory.tutorial_finished.connect(_update_hint)
+	game.factory.tutorial_finished.connect(func(_by_player: bool) -> void: _update_hint())
 
 	_build_tab.pressed.connect(_on_tab_pressed.bind(Sheet.BUILD))
 	_upgrade_tab.pressed.connect(_on_tab_pressed.bind(Sheet.UPGRADE))
@@ -71,6 +82,10 @@ func setup(game: GameController) -> void:
 	add_child(_toast_burst)
 	move_child(_toast_burst, 0)  # behind the toast, so coins never cover its text
 	_apply_icons()
+	_order_bar.step = 0.001
+	if game.orders.definition != null:
+		_order_bar.max_value = game.orders.get_target()
+		_order_bar.value = game.orders.progress
 	_gold_label.text = str(game.economy.gold)
 	_sheet_panel.visible = false
 	_toast.visible = false
@@ -79,8 +94,13 @@ func setup(game: GameController) -> void:
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_APPLICATION_RESUMED and _game != null:
+	if _game == null:
+		return
+	if what == NOTIFICATION_APPLICATION_RESUMED:
 		_on_viewport_resized()
+	elif what == NOTIFICATION_TRANSLATION_CHANGED:
+		_income_timer = 0.0
+		_refresh()
 
 
 func open_sheet(sheet: Sheet) -> void:
@@ -93,6 +113,10 @@ func open_sheet(sheet: Sheet) -> void:
 	_sync_tabs()
 
 
+func is_sheet_open() -> bool:
+	return _sheet != Sheet.NONE
+
+
 func close_sheet() -> void:
 	_sheet = Sheet.NONE
 	_sheet_panel.visible = false
@@ -102,10 +126,12 @@ func close_sheet() -> void:
 func _process(delta: float) -> void:
 	if _game == null:
 		return
+	if _card_bar != null and is_instance_valid(_card_bar):
+		_card_bar.value = _order_bar.value
 	_income_timer -= delta
 	if _income_timer <= 0.0:
 		_income_timer = 0.5
-		_income_label.text = "+%.1f/s" % _game.economy.get_income_per_second()
+		_income_label.text = tr("INCOME") % _game.economy.get_income_per_second()
 
 
 # --- Layout -------------------------------------------------------------------------------
@@ -191,6 +217,9 @@ func _apply_skin() -> void:
 		_menu_button.custom_minimum_size = Vector2(60, 60)
 	if UiSkin.apply_art_button(_close_button, UiSkin.BUTTON_CLOSE):
 		_close_button.custom_minimum_size = Vector2(72, 72)
+	for control: Control in [_sheet_panel, _toast]:
+		UiSkin.apply_panel(control, UiSkin.MENU_PANEL, UiSkin.MENU_MARGIN, UiSkin.MENU_PADDING)
+	UiSkin.apply_progress(_order_bar)
 
 
 # --- Updates ------------------------------------------------------------------------------
@@ -201,12 +230,23 @@ func _refresh() -> void:
 	var order := _game.orders
 	if order.definition != null:
 		_order_bar.max_value = order.get_target()
-		_order_bar.value = order.progress
-		_order_label.text = "Order done!" if order.rewarded else "%s %d/%d" % [order.definition.short_label, order.progress, order.get_target()]
+		_fill_order_bar(order.progress)
+		_order_label.text = tr("ORDER_DONE_SHORT") if order.rewarded \
+				else "%s %d/%d" % [tr(order.definition.short_label), order.progress, order.get_target()]
 	if _sheet != Sheet.NONE:
 		_rebuild_cards()
 	_update_badges()
 	_update_hint()
+
+
+## The bar slides to its new value instead of jumping.
+func _fill_order_bar(target: float) -> void:
+	if _bar_tween != null:
+		_bar_tween.kill()
+	if is_equal_approx(_order_bar.value, target):
+		return
+	_bar_tween = create_tween().set_trans(Tween.TRANS_SINE)
+	_bar_tween.tween_property(_order_bar, "value", target, ORDER_FILL_TIME)
 
 
 func _on_gold_changed(gold: int, change: int) -> void:
@@ -246,16 +286,16 @@ func _update_hint() -> void:
 	if not factory.is_tutorial_active():
 		for def in _game.data.machines_by_cost():
 			if text.is_empty() and _game.can_build(def.id):
-				text = "Build: %s" % def.display_name
+				text = tr("HINT_BUILD") % tr(def.display_name)
 		for def: UpgradeDefinition in _game.data.upgrades.values():
 			if text.is_empty() and _game.is_upgrade_unlocked(def.id) and not _game.has_upgrade(def.id) and gold >= def.cost:
-				text = "Upgrade: %s" % def.display_name
+				text = tr("HINT_UPGRADE") % tr(def.display_name)
 	_hint_label.text = text
 	_hint_label.visible = not text.is_empty()
 
 
 func _on_order_completed(reward: int) -> void:
-	_show_toast("Order complete!\n+%d gold" % reward)
+	_show_toast(tr("TOAST_ORDER") % reward)
 
 
 func _show_toast(text: String) -> void:
@@ -283,6 +323,8 @@ func _on_tab_pressed(sheet: Sheet) -> void:
 		close_sheet()
 	else:
 		open_sheet(sheet)
+		if sheet == Sheet.BUILD:
+			build_menu_opened.emit("tab")
 
 
 func _on_field_tapped() -> void:
@@ -301,20 +343,24 @@ func _rebuild_cards() -> void:
 		_cards.remove_child(child)
 		child.queue_free()
 	_card_updaters.clear()
+	_card_bar = null
 	match _sheet:
 		Sheet.BUILD:
-			_sheet_title.text = "Build"
+			_sheet_title.text = "TITLE_BUILD"
 			for def in _game.data.machines_by_cost():
 				_add_machine_card(def)
 		Sheet.UPGRADE:
-			_sheet_title.text = "Upgrades"
+			_sheet_title.text = "TITLE_UPGRADES"
 			for def: UpgradeDefinition in _game.data.upgrades.values():
 				_add_upgrade_card(def)
 		Sheet.ORDERS:
-			_sheet_title.text = "Orders"
+			_sheet_title.text = "TITLE_ORDERS"
 			_add_order_card()
 		Sheet.SETTINGS:
-			_sheet_title.text = "Settings"
+			_sheet_title.text = "TITLE_SETTINGS"
+			_add_sound_card()
+			_add_language_card()
+			_add_export_card()
 			_add_reset_card()
 	_update_cards()
 
@@ -332,22 +378,22 @@ func _add_machine_card(def: MachineDefinition) -> void:
 			close_sheet())
 	_card_updaters.append(func() -> void:
 		var built := _game.factory.has_machine(def.id)
-		_set_price_button(button, def.cost, built, "Built", false))
+		_set_price_button(button, def.cost, built, "BTN_BUILT", false))
 
 
 func _add_upgrade_card(def: UpgradeDefinition) -> void:
-	var description := def.description
+	var description := tr(def.description)
 	var unlocked := _game.is_upgrade_unlocked(def.id)
 	if not unlocked:
 		var required: MachineDefinition = _game.data.machines.get(def.required_machine)
-		description += "\nRequires: %s" % (required.display_name if required else String(def.required_machine))
+		description += "\n" + tr("REQUIRES") % (tr(required.display_name) if required else String(def.required_machine))
 	var row := _make_card(def.icon_path, def.display_name, description)
 	var button := _add_buy_button(row)
 	button.pressed.connect(func() -> void:
 		if _game.try_buy_upgrade(def.id):
 			close_sheet())
 	_card_updaters.append(func() -> void:
-		_set_price_button(button, def.cost, _game.has_upgrade(def.id), "Owned", not _game.is_upgrade_unlocked(def.id)))
+		_set_price_button(button, def.cost, _game.has_upgrade(def.id), "BTN_OWNED", not _game.is_upgrade_unlocked(def.id)))
 
 
 func _add_order_card() -> void:
@@ -359,31 +405,64 @@ func _add_order_card() -> void:
 	var bar := ProgressBar.new()
 	bar.custom_minimum_size = Vector2(0, 18)
 	bar.show_percentage = false
+	bar.step = 0.001
+	bar.max_value = order.get_target()
+	bar.value = _order_bar.value
+	UiSkin.apply_progress(bar)
 	text_box.add_child(bar)
+	_card_bar = bar
 	var reward := Label.new()
 	reward.custom_minimum_size = Vector2(150, 0)
 	reward.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	reward.theme_type_variation = &"GoldSmallLabel"
 	row.add_child(reward)
 	_card_updaters.append(func() -> void:
-		bar.max_value = order.get_target()
-		bar.value = order.progress
-		reward.text = "Done!" if order.rewarded else "%d / %d\nReward %d" % [order.progress, order.get_target(), order.definition.reward])
+		reward.text = tr("ORDER_DONE") if order.rewarded else tr("ORDER_PROGRESS") % [order.progress, order.get_target(), order.definition.reward])
+
+
+## Card with a plain (not price) button on the right.
+func _add_action_card(icon_path: String, title: String, description: String, button_text: String) -> Button:
+	var row := _make_card(icon_path, title, description)
+	var button := Button.new()
+	button.custom_minimum_size = Vector2(190, 76)
+	button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	button.text = button_text
+	button.pressed.connect(func() -> void: sfx.emit(&"click"))
+	row.add_child(button)
+	return button
+
+
+func _add_sound_card() -> void:
+	var on := _game.settings.sound_enabled
+	var button := _add_action_card(ICON_SOUND, "SOUND_TITLE", "SOUND_DESC", "BTN_ON" if on else "BTN_OFF")
+	button.pressed.connect(func() -> void:
+		_game.set_sound_enabled(not _game.settings.sound_enabled)
+		_rebuild_cards())
+
+
+func _add_language_card() -> void:
+	var current := TranslationServer.get_locale().substr(0, 2)
+	var button := _add_action_card(ICON_ORDER, "LANGUAGE_TITLE", "LANGUAGE_DESC", LANGUAGE_NAMES.get(current, "English"))
+	button.pressed.connect(func() -> void:
+		var index := GameSettings.LANGUAGES.find(current)
+		_game.set_language(GameSettings.LANGUAGES[(index + 1) % GameSettings.LANGUAGES.size()]))
+
+
+func _add_export_card() -> void:
+	var button := _add_action_card(ICON_CHEST, "EXPORT_TITLE", "EXPORT_DESC", "BTN_COPY")
+	button.pressed.connect(func() -> void:
+		var count := _game.export_playtest_log()
+		_show_toast(tr("EXPORT_DONE") % count if count > 0 else tr("EXPORT_EMPTY")))
 
 
 func _add_reset_card() -> void:
-	var row := _make_card(ICON_CHEST, "Reset progress", "Deletes the save and starts over. For testing.")
-	var button := Button.new()
-	button.custom_minimum_size = Vector2(170, 84)
-	button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	button.text = "Reset"
-	row.add_child(button)
+	var button := _add_action_card(ICON_CHEST, "RESET_TITLE", "RESET_DESC", "BTN_RESET")
 	button.pressed.connect(func() -> void:
 		if _reset_armed:
 			_game.reset_progress()
 		else:
 			_reset_armed = true
-			button.text = "Sure?")
+			button.text = "BTN_SURE")
 
 
 ## Card = icon | title + description | (caller adds a button). Returns the row container.
@@ -436,10 +515,10 @@ func _set_price_button(button: Button, cost: int, done: bool, done_text: String,
 		button.icon = null
 		button.disabled = true
 	elif locked:
-		button.text = "Locked"
+		button.text = "BTN_LOCKED"
 		button.icon = null
 		button.disabled = true
 	else:
 		button.icon = Art.texture(ICON_COIN)
-		button.text = str(cost) if button.icon != null else "%d gold" % cost
+		button.text = str(cost) if button.icon != null else tr("GOLD_PRICE") % cost
 		button.disabled = not _game.economy.can_afford(cost)

@@ -11,10 +11,11 @@ Goal: ship and test on real players. Not a tech demo.
 - Tests (must pass before claiming anything works):
   `godot --headless --path . --script res://tests/run_tests.gd` → prints `ALL TESTS PASSED`, exit 0
 - Smoke run: `godot --headless --path . --quit-after 600 -- --no-save` (no output = no errors)
-- Run args (after `--`): `--no-save`, `--no-analytics`, `--balance=v0_1_original`, `--fake-safe-area=0,60,0,40`
+- Run args (after `--`): `--no-save`, `--no-analytics`, `--lang=ru`, `--balance=v0_1_original`, `--fake-safe-area=0,60,0,40`
 - Perf proxy: `godot --path . --resolution 540x960 --script res://tools/perf_report.gd`
-- Android: preset "Android" in export_presets.cfg; setup + device checklist in docs/ANDROID.md.
-  No APK has been built so far (JDK 17 + Android SDK missing on this PC).
+- Android: preset "Android" in export_presets.cfg; build notes + device checklist in docs/ANDROID.md.
+  JDK 17 and the SDK are in `C:\Program Files (x86)\Android\`; Godot 4.8 also wants build-tools 36.1.0,
+  platforms/android-36, cmdline-tools/latest (see ANDROID.md). A debug APK builds; never run on a phone.
 - Screenshots for visual review: `godot --path . --resolution 540x960 --script res://tools/capture_screens.gd -- <dir>`
 - After new/renamed scripts or art: `godot --headless --path . --import` (refreshes class cache + imports)
 - Re-cut art sheets from `art_source/` into `assets/`: `godot --headless --path . --script res://tools/slice_assets.gd`
@@ -35,6 +36,8 @@ Goal: ship and test on real players. Not a tech demo.
 - Art is optional at runtime: load through `Art.texture(path)` / `Art.draw_sprite()` (null-safe,
   placeholder fallback). Never `preload()` art. Paths, not Texture2D refs, in data files.
 - Sounds: emit `sfx(&"event")`; SfxPlayer plays `assets/audio/<event>.ogg|wav|mp3` if present.
+- Player texts are keys in `data/i18n/strings.csv` (en + ru, both required). Never translate ids,
+  analytics event names or data file names.
 - Purchases are atomic: check `can_place_machine` before `try_spend`, refund if placing fails.
 - Saves go through SaveManager only (tmp → verify → .bak → replace); never delete the save first.
 - Balance experiments = new BalanceProfile in `data/balance/profiles/`, never edit base numbers for a test.

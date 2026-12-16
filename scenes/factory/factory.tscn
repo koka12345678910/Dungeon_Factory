@@ -34,7 +34,7 @@ position = Vector2(96, 312)
 script = ExtResource("4")
 bin_id = &"bin_stone"
 accepts = Array[StringName]([&"stone"])
-label = "Stone"
+label = "RES_STONE"
 texture_path = "res://assets/storage/bin_stone.png"
 color = Color(0.55, 0.55, 0.6, 1)
 
@@ -43,7 +43,7 @@ position = Vector2(480, 312)
 script = ExtResource("4")
 bin_id = &"bin_iron"
 accepts = Array[StringName]([&"iron_ore"])
-label = "Iron"
+label = "BIN_IRON"
 texture_path = "res://assets/storage/bin_iron.png"
 color = Color(0.72, 0.42, 0.28, 1)
 output_slot_id = &"smelter_slot"
@@ -53,7 +53,7 @@ position = Vector2(96, 528)
 script = ExtResource("4")
 bin_id = &"bin_crystal"
 accepts = Array[StringName]([&"crystal"])
-label = "Crystal"
+label = "RES_CRYSTAL"
 texture_path = "res://assets/storage/bin_crystal.png"
 color = Color(0.6, 0.35, 0.85, 1)
 

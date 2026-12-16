@@ -41,6 +41,11 @@ func place(new_machine: FactoryMachine, animate: bool) -> void:
 		tween.tween_property(machine, "scale", Vector2.ONE, 0.5)
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSLATION_CHANGED:
+		queue_redraw()
+
+
 func _process(delta: float) -> void:
 	if machine == null and affordable:
 		_pulse += delta
@@ -61,11 +66,20 @@ func _draw() -> void:
 			Color(1, 1, 1, alpha))
 	var font := ThemeDB.fallback_font
 	var text_alpha := maxf(alpha, 0.85)
-	_draw_text(font, caption, Vector2(0, 30), 22, Color(1, 0.95, 0.85, text_alpha))
-	_draw_text(font, "%d gold" % cost, Vector2(0, 56), 22, Color(1, 0.82, 0.3, text_alpha))
+	_draw_text(font, tr(caption), Vector2(0, 30), 22, Color(1, 0.95, 0.85, text_alpha))
+	_draw_text(font, tr("GOLD_PRICE") % cost, Vector2(0, 56), 22, Color(1, 0.82, 0.3, text_alpha))
 
 
 func _draw_text(font: Font, text: String, at: Vector2, size: int, color: Color) -> void:
+	# draw_string cuts text wider than the slot, so long translations get a smaller size.
+	size = fit_font_size(font, text, size, display_size.x - 10.0)
 	var origin := Vector2(-display_size.x * 0.5, at.y)
 	draw_string_outline(font, origin, text, HORIZONTAL_ALIGNMENT_CENTER, display_size.x, size, 5, Color(0, 0, 0, color.a))
 	draw_string(font, origin, text, HORIZONTAL_ALIGNMENT_CENTER, display_size.x, size, color)
+
+
+## Largest size up to `size` at which `text` is no wider than `width`.
+static func fit_font_size(font: Font, text: String, size: int, width: float) -> int:
+	while size > 8 and font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > width:
+		size -= 1
+	return size

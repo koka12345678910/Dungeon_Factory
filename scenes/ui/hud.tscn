@@ -61,7 +61,7 @@ theme_override_constants/separation = 4
 unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"SmallLabel"
-text = "Ingots 0/5"
+text = ""
 horizontal_alignment = 1
 
 [node name="OrderBar" type="ProgressBar" parent="SafeArea/TopBar/Row/OrderBox"]
@@ -90,8 +90,7 @@ offset_right = -16.0
 offset_bottom = 176.0
 grow_horizontal = 2
 theme_type_variation = &"HintLabel"
-text = "Tap a resource on the belt,
-then tap its matching bin"
+text = ""
 horizontal_alignment = 1
 vertical_alignment = 1
 
@@ -116,7 +115,7 @@ mouse_filter = 2
 unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"TitleLabel"
-text = "Order complete!"
+text = ""
 horizontal_alignment = 1
 vertical_alignment = 1
 
@@ -152,13 +151,13 @@ unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 theme_type_variation = &"TitleLabel"
-text = "Build"
+text = "TITLE_BUILD"
 
 [node name="CloseButton" type="Button" parent="SafeArea/Bottom/Sheet/SheetBox/Header"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(120, 60)
 layout_mode = 2
-text = "Close"
+text = "BTN_CLOSE"
 
 [node name="Cards" type="VBoxContainer" parent="SafeArea/Bottom/Sheet/SheetBox"]
 unique_name_in_owner = true
@@ -180,7 +179,7 @@ layout_mode = 2
 size_flags_horizontal = 3
 theme_type_variation = &"TabButton"
 toggle_mode = true
-text = "Build"
+text = "TAB_BUILD"
 icon_alignment = 1
 vertical_icon_alignment = 0
 
@@ -191,7 +190,7 @@ layout_mode = 2
 size_flags_horizontal = 3
 theme_type_variation = &"TabButton"
 toggle_mode = true
-text = "Upgrade"
+text = "TAB_UPGRADE"
 icon_alignment = 1
 vertical_icon_alignment = 0
 
@@ -202,6 +201,6 @@ layout_mode = 2
 size_flags_horizontal = 3
 theme_type_variation = &"TabButton"
 toggle_mode = true
-text = "Orders"
+text = "TAB_ORDERS"
 icon_alignment = 1
 vertical_icon_alignment = 0
