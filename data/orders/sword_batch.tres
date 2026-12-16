@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="OrderDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/economy/order_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"sword_batch"
+display_name = "ORDER_SWORDS_25"
+description = "ORDER_SWORDS_25_DESC"
+short_label = "ORDER_SWORDS_25_SHORT"
+goal = "produce_resource"
+target_id = &"iron_sword"
+amount = 25
+reward = 400

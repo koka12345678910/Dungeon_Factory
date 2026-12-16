@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="UpgradeDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/economy/upgrade_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"smelter_2"
+display_name = "UPGRADE_SMELTER_2"
+description = "UPGRADE_SMELTER_2_BONUS_DESC"
+icon_path = "res://assets/ui/upgrade.png"
+cost = 200
+required_machine = &"smelter"
+required_upgrade = &""
+effect = &"bonus_output"
+target_machine = &"smelter"
+value = 4.0

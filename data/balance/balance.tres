@@ -1,7 +1,7 @@
 [gd_resource type="Resource" script_class="BalanceConfig" format=3]
 
 [ext_resource type="Script" path="res://scripts/core/balance_config.gd" id="1"]
-[ext_resource type="Resource" path="res://data/balance/profiles/v0_2_playtest.tres" id="2"]
+[ext_resource type="Resource" path="res://data/balance/profiles/v0_3_1_playtest.tres" id="2"]
 
 [resource]
 script = ExtResource("1")
@@ -14,10 +14,15 @@ spawn_weights = Dictionary[StringName, float]({
 })
 random_seed = 0
 conveyor_travel_time = 7.5
-item_spacing = 72.0
+item_spacing = 60.0
 unsorted_sell_price = 1
 income_window = 10.0
-first_order_id = &"smith_ingots"
+order_sequence = Array[StringName]([&"smith_ingots", &"hand_sorting", &"build_sorter", &"buy_mine_2", &"sell_crystals", &"open_blacksmith", &"build_sawmill", &"build_forge", &"first_swords", &"build_feeder", &"sword_batch"])
+combo_rewards = Dictionary[int, int]({
+5: 2,
+10: 5,
+20: 12
+})
 tutorial_resource = &"stone"
 tutorial_hold_distance = 140.0
 profile = ExtResource("2")

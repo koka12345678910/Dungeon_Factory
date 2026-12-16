@@ -28,12 +28,30 @@ playtest guide (docs/PLAYTEST.md).
 The factory no longer moves after purchases; the trading station stays above the bottom bar;
 regression tests cover six screen sizes.
 
-## 0.3 Content step (only after the core loop is validated)
+## 0.3 Production Expansion — code done (2026-12-16), phone testing open
 
-- Wood Plank source + Forge (2 Iron Ingot + 1 Wood Plank → Iron Sword, data already prepared).
-- More orders (sequence), 2–3 more upgrades.
-- Drag-to-sort as an alternative input, if testers ask for it.
+Done: second floor (Blacksmith Workshop), sawmill + forge + feeder, ingot transfer with a 12-place buffer,
+per-type recipe queues, 11 orders in sequence, six upgrades, manual combo, save format 2 with migration,
+floor buttons, scrolling menus, economy bots, new analytics events. EN/RU.
+
+Open:
+- APK: needs the real SDK packages (ANDROID.md). Then the device checklist on 2–3 phones.
+- Playtests, then decide about the next step.
+
+## 0.3.1 Economy & Visual Polish — code done (2026-12-16), phone testing open
+
+Done: profile `v0_3_1_playtest` (sword 50 G, bonus ingots, Forge II price, cheaper Sawmill II), manual sorts counted
+from the start of the game, save format 3 with migration, goal line, visible prices and conditions, first-visit tip,
+all six floor 2 assets, bots with bottleneck and payback reports.
+
+Open:
+- Real Android SDK packages → APK 0.3.1 → device checklist → first playtest.
+- Designer: Sawmill II is weak; upgrades pay off late (GAME_DESIGN.md, "Findings").
+
+0.4 starts only with its own brief.
 
 ## Later (not before validation)
 
-Rewarded ads, IAP, offline income, free building/grid, more dungeons, prestige.
+Third floor, alchemy/enchanting, drag-to-sort, rewarded ads, IAP, offline income, free building/grid,
+transport networks, prestige.
+

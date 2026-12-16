@@ -10,6 +10,8 @@ extends Node2D
 @export var color := Color.GRAY
 ## Slot whose machine consumes this bin's resources (e.g. the smelter). Empty = always sell.
 @export var output_slot_id: StringName = &""
+## Draw a short belt from the bin to that machine (only looks right when it is straight below).
+@export var feed_belt := true
 @export var display_size := Vector2(124, 124)
 ## Diameter of the round resource badge on the bin front.
 @export var marker_size := 66.0
@@ -102,6 +104,8 @@ func _draw_marker() -> void:
 
 
 func _bump(squash: Vector2) -> void:
+	if not is_visible_in_tree():
+		return
 	_reset_tween()
 	scale = squash
 	_tween = create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)

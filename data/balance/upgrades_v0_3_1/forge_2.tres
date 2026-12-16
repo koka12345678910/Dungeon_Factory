@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="UpgradeDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/economy/upgrade_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"forge_2"
+display_name = "UPGRADE_FORGE_2"
+description = "UPGRADE_FORGE_2_PRICE_DESC"
+icon_path = "res://assets/ui/upgrade.png"
+cost = 500
+required_machine = &"forge"
+required_upgrade = &""
+effect = &"product_price"
+target_machine = &"forge"
+value = 60.0

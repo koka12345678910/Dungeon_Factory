@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="MachineDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/machines/machine_definition.gd" id="1"]
+[ext_resource type="PackedScene" path="res://scenes/machines/processing_machine.tscn" id="2"]
+[ext_resource type="Resource" path="res://data/recipes/forge_iron_sword.tres" id="3"]
+
+[resource]
+script = ExtResource("1")
+id = &"forge"
+display_name = "MACHINE_FORGE"
+description = "MACHINE_FORGE_DESC"
+cost = 450
+texture_path = "res://assets/machines/forge.png"
+color = Color(0.6, 0.25, 0.18, 1)
+scene = ExtResource("2")
+recipe = ExtResource("3")
+input_capacity = Dictionary[StringName, int]({
+&"iron_ingot": 6,
+&"wood_plank": 3
+})

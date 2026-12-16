@@ -2,7 +2,7 @@
 
 Every asset is optional at runtime: if a file is missing the game draws a coloured placeholder
 (`Art.draw_sprite`) or keeps the flat theme (`UiSkin`). Delivered packs are kept in
-`art_source/part1/`, `part2/` and `part3/` (ignored by Godot) and cut into the paths below by
+`art_source/part1/` … `part4/` (ignored by Godot) and cut into the paths below by
 `tools/slice_assets.gd` (crop to the main shape, scale, save PNG). To replace art, drop a PNG at the
 same path or re-run the slicer on a new sheet, then `godot --headless --path . --import`.
 
@@ -12,6 +12,10 @@ same path or re-run the slicer on a new sheet, then `godot --headless --path . -
 | resources/*.png (6) | items, build cards | ✅ part1 resource_icons_sheet |
 | machines/mine, smelter, sorter, trading_station.png | machines | ✅ part1 |
 | storage/bin_stone, bin_iron, bin_crystal (bin_generic reserved) | bins | ✅ part1 |
+| machines/sawmill.png, forge.png | floor 2 machines (box 160×170), Build cards | ✅ part4 buildings/ |
+| machines/resource_lift.png | lift on both floors (170×160, 120×120) | ✅ part4 buildings/elevator.png |
+| storage/bin_wood.png, bin_ingot.png | floor 2 bins (124×124) | ✅ part4 bin_wood, bin_iron_ingot |
+| machines/auto_feeder.png | Auto Feeder (196×196) | ✅ part4 buildings/auto_feeder.png (delivered separately) |
 | ui/coin, hammer, upgrade, order, gear, chest (bolt, gears reserved) | HUD icons, fallbacks | ✅ part1 |
 | conveyors/belt_body_tile.png | seamless scrolling belt (5 slats, cut from part2 belt_vertical) | ✅ part2 |
 | conveyors/belt_cap_top.png, belt_cap_bottom.png | belt ends | ✅ part2 |

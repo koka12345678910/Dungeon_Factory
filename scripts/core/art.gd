@@ -79,3 +79,10 @@ static func checker_texture(cell: int) -> Texture2D:
 		image.fill_rect(Rect2i(cell, cell, cell, cell), Color("322a3b"))
 		_checker = ImageTexture.create_from_image(image)
 	return _checker
+
+
+## Plain square used as a menu icon while the real art is missing.
+static func color_texture(color: Color) -> Texture2D:
+	var image := Image.create_empty(8, 8, false, Image.FORMAT_RGBA8)
+	image.fill(color)
+	return ImageTexture.create_from_image(image)

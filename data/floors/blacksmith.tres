@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="FloorDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/factory/floor_definition.gd" id="1"]
+[ext_resource type="PackedScene" path="res://scenes/factory/blacksmith.tscn" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = &"blacksmith"
+display_name = "FLOOR_BLACKSMITH"
+description = "FLOOR_BLACKSMITH_DESC"
+index = 2
+tip = "FLOOR_BLACKSMITH_TIP"
+icon_path = "res://assets/ui/markers/iron_sword.png"
+scene = ExtResource("2")
+cost = 500
+required_machine = &"sorter"
+required_upgrade = &"mine_speed"
+machine_ids = Array[StringName]([&"sawmill", &"forge", &"feeder"])

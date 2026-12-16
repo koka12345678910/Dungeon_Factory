@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="FloorDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/factory/floor_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"mining"
+display_name = "FLOOR_MINING"
+index = 1
+icon_path = "res://assets/ui/markers/stone.png"
+machine_ids = Array[StringName]([&"smelter", &"sorter"])

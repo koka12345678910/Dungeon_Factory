@@ -9,6 +9,7 @@
 [ext_resource type="Script" path="res://scripts/factory/fx_layer.gd" id="7"]
 [ext_resource type="Script" path="res://scripts/factory/sorting_input.gd" id="8"]
 [ext_resource type="Script" path="res://scripts/factory/tutorial_guide.gd" id="9"]
+[ext_resource type="Script" path="res://scripts/factory/resource_lift.gd" id="10"]
 
 [node name="Factory" type="Node2D"]
 script = ExtResource("1")
@@ -74,6 +75,10 @@ display_size = Vector2(190, 160)
 [node name="TradingStation" type="Node2D" parent="."]
 position = Vector2(288, 706)
 script = ExtResource("6")
+
+[node name="Lift" type="Node2D" parent="."]
+position = Vector2(96, 694)
+script = ExtResource("10")
 
 [node name="Items" type="Node2D" parent="."]
 

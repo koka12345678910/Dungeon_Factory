@@ -3,8 +3,8 @@ extends Node2D
 ## Base class for anything built into a BuildSlot.
 
 @export var display_size := Vector2(160, 170)
-## Shifts the art so its visual axis (chimney, door) sits on the slot centre.
-@export var art_offset := Vector2.ZERO
+## Shifts the art so its visual axis (chimney, hopper) sits on the slot centre; from the definition.
+var art_offset := Vector2.ZERO
 ## Where incoming items fly to, relative to the machine.
 @export var input_offset := Vector2(-50, -55)
 ## Where produced items appear, relative to the machine.
@@ -17,6 +17,7 @@ var factory: FactoryController
 func setup(def: MachineDefinition, owner_factory: FactoryController) -> void:
 	definition = def
 	factory = owner_factory
+	art_offset = def.art_offset
 	queue_redraw()
 
 

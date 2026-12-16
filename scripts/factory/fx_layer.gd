@@ -29,12 +29,16 @@ func _ready() -> void:
 
 
 func popup_text(at: Vector2, text: String, color := Color(1, 0.86, 0.3), font_size := 32) -> void:
+	if not is_visible_in_tree():
+		return
 	if _popups.size() >= MAX_POPUPS:
 		_popups.pop_front()
 	_popups.append({"position": at, "text": text, "color": color, "size": font_size, "age": 0.0})
 
 
 func coin_burst(at: Vector2) -> void:
+	if not is_visible_in_tree():
+		return
 	var emitter := _emitters[_next_emitter]
 	_next_emitter = (_next_emitter + 1) % _emitters.size()
 	emitter.position = at
@@ -43,10 +47,21 @@ func coin_burst(at: Vector2) -> void:
 
 ## Short star burst for a correct sort or a new machine.
 func sparkle_burst(at: Vector2) -> void:
+	if not is_visible_in_tree():
+		return
 	var emitter := _sparkles[_next_sparkle]
 	_next_sparkle = (_next_sparkle + 1) % _sparkles.size()
 	emitter.position = at
 	emitter.restart()
+
+
+## Drops everything that is still playing (the floor is being hidden).
+func clear() -> void:
+	_popups.clear()
+	for emitter: CPUParticles2D in _emitters + _sparkles:
+		emitter.restart()
+		emitter.emitting = false
+	queue_redraw()
 
 
 static func _make_sparkle_emitter() -> CPUParticles2D:

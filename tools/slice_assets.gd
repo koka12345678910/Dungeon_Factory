@@ -40,6 +40,13 @@ const SHEETS: Array[Dictionary] = [
 		"out": ["vfx/sparks", "vfx/sparkle_gold", "vfx/embers", "vfx/sparkle_magic",
 			"vfx/dust", "vfx/burst", "vfx/glow_puff", "vfx/sparkles"]},
 	{"src": "part2/branding/dungeon_factory_logo.png", "size": 640, "out": ["branding/logo"]},
+	# --- Part 4 (second floor) ---
+	{"src": "part4/buildings/sawmill.png", "size": 384, "out": ["machines/sawmill"]},
+	{"src": "part4/buildings/forge.png", "size": 384, "out": ["machines/forge"]},
+	{"src": "part4/buildings/elevator.png", "size": 384, "out": ["machines/resource_lift"]},
+	{"src": "part4/buildings/auto_feeder.png", "size": 384, "out": ["machines/auto_feeder"]},
+	{"src": "part4/storage/bin_wood.png", "size": 224, "out": ["storage/bin_wood"]},
+	{"src": "part4/storage/bin_iron_ingot.png", "size": 224, "out": ["storage/bin_ingot"]},
 ]
 
 ## Slat gaps measured on part2 belt_vertical.png (period 118 px): rows 257..849 = 5 slats.

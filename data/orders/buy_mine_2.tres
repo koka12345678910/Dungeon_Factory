@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="OrderDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/economy/order_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"buy_mine_2"
+display_name = "ORDER_MINE"
+description = "ORDER_MINE_DESC"
+short_label = "ORDER_MINE_SHORT"
+goal = "purchase_upgrade"
+target_id = &"mine_speed"
+amount = 1
+reward = 60

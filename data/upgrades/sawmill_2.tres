@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="UpgradeDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/economy/upgrade_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"sawmill_2"
+display_name = "UPGRADE_SAWMILL_2"
+description = "UPGRADE_SAWMILL_2_DESC"
+icon_path = "res://assets/ui/upgrade.png"
+cost = 300
+required_machine = &"sawmill"
+required_upgrade = &""
+effect = &"machine_duration"
+target_machine = &"sawmill"
+value = 3.0

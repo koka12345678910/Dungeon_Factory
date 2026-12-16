@@ -1,6 +1,6 @@
 class_name SaveManager
 extends RefCounted
-## Minimal local save (one JSON file in user://). Items on the belt are not saved.
+## Local save (one JSON file in user://). What is stored is decided by GameState.
 ##
 ## Writes never destroy the existing save:
 ##   1. the new state is written to <save>.tmp and read back to verify it;
@@ -9,7 +9,7 @@ extends RefCounted
 ## If any step fails the previous save stays in place. Loading falls back to the backup
 ## (or to a verified temp file if a crash happened between steps) when the save is damaged.
 
-const FORMAT_VERSION := 1
+const FORMAT_VERSION := 3
 
 var path: String
 ## Test hook: &"write" or &"rename" makes that step fail, to exercise the recovery paths.
@@ -95,10 +95,14 @@ func _read_valid(file_path: String) -> Dictionary:
 	if json.parse(FileAccess.get_file_as_string(file_path)) != OK or not json.data is Dictionary:
 		return {}
 	var parsed: Dictionary = json.data
-	# Future format versions: migrate here instead of rejecting.
-	if int(parsed.get("version", 0)) != FORMAT_VERSION:
-		return {}
-	return parsed
+	match int(parsed.get("version", 0)):
+		FORMAT_VERSION:
+			return parsed
+		2:
+			return GameState.migrate_v2(parsed)
+		1:
+			return GameState.migrate_v2(GameState.migrate_v1(parsed))
+	return {}
 
 
 func _remove(file_path: String) -> void:

@@ -12,3 +12,5 @@ costs = Dictionary[StringName, int]({
 &"smelter": 80,
 &"sorter": 180
 })
+orders = Array[StringName]([&"smith_ingots"])
+combo_enabled = false

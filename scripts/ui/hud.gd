@@ -1,9 +1,9 @@
 class_name HUD
 extends CanvasLayer
-## Top bar (gold, income, order), onboarding hint, toast, and the Build / Upgrade / Orders / Settings
-## sheets. Reads game state through GameController and updates only from signals.
-## Texts are translation keys (data/i18n/strings.csv); composed ones use tr() and are rebuilt on
-## NOTIFICATION_TRANSLATION_CHANGED.
+## Permanent screen furniture: top bar (gold, income, order), floor buttons, hint, combo counter,
+## toasts and the bottom tabs. The pop-up pages are in MenuSheet. Reads game state through
+## GameController and updates only from signals. Texts are keys from data/i18n/strings.csv; composed
+## ones use tr() and are rebuilt on NOTIFICATION_TRANSLATION_CHANGED.
 
 signal play_area_changed(area: Rect2)
 signal sfx(event: StringName)
@@ -17,35 +17,43 @@ const ICON_BUILD := "res://assets/ui/hammer.png"
 const ICON_UPGRADE := "res://assets/ui/upgrade.png"
 const ICON_ORDER := "res://assets/ui/order.png"
 const ICON_SETTINGS := "res://assets/ui/gear.png"
-const ICON_SOUND := "res://assets/ui/buttons/btn_sound.png"
-const ICON_CHEST := "res://assets/ui/chest.png"
 ## Layout in viewport units. The bars have fixed heights, so the factory area depends only on the
 ## screen and its safe margins, never on what the menus or buttons currently show.
 const EDGE := 12.0
 const TOP_BAR_HEIGHT := 124.0
 const BOTTOM_BAR_HEIGHT := 204.0
-## Vertical room kept free under the top bar for the hint text.
+## Vertical room kept free under the top bar for floor buttons, hint and combo.
 const HINT_SPACE := 70.0
 ## Gap between the bottom bar and the factory area / the sheet.
 const PLAY_GAP := 8.0
 const SHEET_GAP := 10.0
-const LANGUAGE_NAMES := {"en": "English", "ru": "Русский"}
+## Gap between the top bar and the tallest sheet.
+const SHEET_TOP_GAP := 4.0
+## Width left to the floor buttons and the combo counter at both ends of the hint row.
+const HINT_SIDE := 156.0
+const HINT_FONT_SIZE := 26
 const ORDER_FILL_TIME := 0.35
+## The combo counter appears from this many sorts in a row.
+const COMBO_VISIBLE_FROM := 2
+const TOAST_TIME := 1.8
+## The floor tip stays longer; a tap on the field, a menu or a floor switch closes it.
+const TIP_TIME := 8.0
 
 ## Simulated notch and gesture bar (left, top, right, bottom in window pixels) for desktop testing.
 var fake_safe_insets := Vector4.ZERO
 
 var _game: GameController
 var _margins := Vector4.ZERO
-var _sheet := Sheet.NONE
-var _card_updaters: Array[Callable] = []
 var _income_timer := 0.0
-var _reset_armed := false
 var _coin_tween: Tween
 var _toast_tween: Tween
+## Waiting messages: [text, is_tip].
+var _toast_queue: Array[Array] = []
+var _tip_visible := false
 var _toast_burst: CPUParticles2D
 var _bar_tween: Tween
-var _card_bar: ProgressBar
+var _combo_tween: Tween
+var _floor_buttons: Dictionary[StringName, Button] = {}
 
 @onready var _safe_area: Control = $SafeArea
 @onready var _top_bar: Control = %TopBar
@@ -55,13 +63,13 @@ var _card_bar: ProgressBar
 @onready var _order_label: Label = %OrderLabel
 @onready var _order_bar: ProgressBar = %OrderBar
 @onready var _menu_button: Button = %MenuButton
+@onready var _floor_nav: HBoxContainer = %FloorNav
 @onready var _hint_label: Label = %HintLabel
+@onready var _combo_label: Label = %ComboLabel
 @onready var _toast: Control = %Toast
 @onready var _toast_label: Label = %ToastLabel
-@onready var _sheet_panel: Control = %Sheet
-@onready var _sheet_title: Label = %SheetTitle
+@onready var _sheet: MenuSheet = %Sheet
 @onready var _close_button: Button = %CloseButton
-@onready var _cards: VBoxContainer = %Cards
 @onready var _bottom_bar: Control = %BottomBar
 @onready var _build_tab: Button = %BuildTab
 @onready var _upgrade_tab: Button = %UpgradeTab
@@ -71,15 +79,23 @@ var _card_bar: ProgressBar
 func setup(game: GameController) -> void:
 	_game = game
 	game.economy.gold_changed.connect(_on_gold_changed)
-	game.orders.progress_changed.connect(func(_progress: int, _target: int) -> void: _refresh())
+	game.orders.progress_changed.connect(func(_progress: int, _target: int) -> void: _refresh_order())
 	game.orders.completed.connect(_on_order_completed)
 	game.progress_changed.connect(_refresh)
-	game.factory.build_slot_tapped.connect(func(_slot_id: StringName) -> void:
-		open_sheet(Sheet.BUILD)
-		build_menu_opened.emit("slot"))
-	game.factory.field_tapped.connect(_on_field_tapped)
-	game.factory.item_sorted.connect(func(_id: StringName, _manual: bool) -> void: _update_hint())
-	game.factory.tutorial_finished.connect(func(_by_player: bool) -> void: _update_hint())
+	game.routing_changed.connect(func() -> void:
+		_update_sheet()
+		_update_hint())
+	game.floor_opened.connect(_on_floor_opened)
+	game.combo.changed.connect(_on_combo_changed)
+	game.combo.milestone.connect(_on_combo_milestone)
+	game.combo.ended.connect(_on_combo_ended)
+	game.floors.transfer.changed.connect(_update_sheet)
+	game.floors.floor_added.connect(_connect_floor)
+	game.floors.shown_changed.connect(func(_id: StringName) -> void:
+		_close_tip()
+		_refresh())
+	for floor in game.floors.all():
+		_connect_floor(floor)
 
 	_build_tab.pressed.connect(_on_tab_pressed.bind(Sheet.BUILD))
 	_upgrade_tab.pressed.connect(_on_tab_pressed.bind(Sheet.UPGRADE))
@@ -92,6 +108,10 @@ func setup(game: GameController) -> void:
 	add_child(_toast_burst)
 	move_child(_toast_burst, 0)  # behind the toast, so coins never cover its text
 	_apply_icons()
+	_sheet.setup(game, _order_bar)
+	_sheet.sfx.connect(sfx.emit)
+	_sheet.toast_requested.connect(_show_toast)
+	_sheet.close_requested.connect(close_sheet)
 	_layout_panels()
 	if fake_safe_insets == Vector4.ZERO:
 		fake_safe_insets = _fake_safe_insets()
@@ -100,10 +120,19 @@ func setup(game: GameController) -> void:
 		_order_bar.max_value = game.orders.get_target()
 		_order_bar.value = game.orders.progress
 	_gold_label.text = str(game.economy.gold)
-	_sheet_panel.visible = false
+	_combo_label.visible = false
 	_toast.visible = false
-	_refresh()
 	_on_viewport_resized()
+	_refresh()
+
+
+func _connect_floor(floor: FactoryController) -> void:
+	floor.build_slot_tapped.connect(func(_slot_id: StringName) -> void:
+		open_sheet(Sheet.BUILD)
+		build_menu_opened.emit("slot"))
+	floor.field_tapped.connect(_on_field_tapped)
+	floor.item_sorted.connect(func(_id: StringName, _manual: bool) -> void: _update_hint())
+	floor.tutorial_finished.connect(func(_by_player: bool) -> void: _update_hint())
 
 
 func _notification(what: int) -> void:
@@ -117,30 +146,24 @@ func _notification(what: int) -> void:
 
 
 func open_sheet(sheet: Sheet) -> void:
-	_sheet = sheet
-	_reset_armed = false
-	_sheet_panel.visible = true
-	_sheet_panel.modulate.a = 0.0
-	create_tween().tween_property(_sheet_panel, "modulate:a", 1.0, 0.12)
-	_rebuild_cards()
+	_sheet.open(sheet)
+	_close_tip()
 	_sync_tabs()
 
 
 func is_sheet_open() -> bool:
-	return _sheet != Sheet.NONE
+	return _sheet.page != Sheet.NONE
 
 
 func close_sheet() -> void:
-	_sheet = Sheet.NONE
-	_sheet_panel.visible = false
+	_sheet.close()
 	_sync_tabs()
+	_show_next_toast()
 
 
 func _process(delta: float) -> void:
 	if _game == null:
 		return
-	if _card_bar != null and is_instance_valid(_card_bar):
-		_card_bar.value = _order_bar.value
 	_income_timer -= delta
 	if _income_timer <= 0.0:
 		_income_timer = 0.5
@@ -158,16 +181,22 @@ func _layout_panels() -> void:
 	_bottom_bar.custom_minimum_size.y = BOTTOM_BAR_HEIGHT
 	_bottom_bar.offset_top = -EDGE - BOTTOM_BAR_HEIGHT
 	_bottom_bar.offset_bottom = -EDGE
-	_sheet_panel.offset_bottom = -EDGE - BOTTOM_BAR_HEIGHT - SHEET_GAP
-	_sheet_panel.offset_top = _sheet_panel.offset_bottom
-	_hint_label.offset_top = EDGE + TOP_BAR_HEIGHT + 4.0
-	_hint_label.offset_bottom = _hint_label.offset_top + HINT_SPACE - 8.0
+	_sheet.offset_bottom = -EDGE - BOTTOM_BAR_HEIGHT - SHEET_GAP
+	_sheet.offset_top = _sheet.offset_bottom
+	for control: Control in [_hint_label, _floor_nav, _combo_label]:
+		control.offset_top = EDGE + TOP_BAR_HEIGHT + 6.0
+		control.offset_bottom = control.offset_top + HINT_SPACE - 8.0
 
 
 ## Only a new screen size or safe area moves the factory area.
 func _on_viewport_resized() -> void:
 	_apply_safe_area()
 	_emit_play_area()
+	var free := get_viewport().get_visible_rect().size.y - _margins.y - _margins.w \
+			- EDGE * 2.0 - TOP_BAR_HEIGHT - BOTTOM_BAR_HEIGHT - SHEET_GAP - SHEET_TOP_GAP
+	var frame := _sheet.get_theme_stylebox(&"panel").get_minimum_size().y
+	var header := (%SheetHeader as Control).get_combined_minimum_size().y
+	_sheet.max_list_height = free - frame - header - (%SheetBox as Control).get_theme_constant(&"separation")
 
 
 ## Keeps the HUD away from notches and gesture bars on phones. On desktop it does nothing unless
@@ -248,7 +277,7 @@ func _apply_skin() -> void:
 		_menu_button.custom_minimum_size = Vector2(60, 60)
 	if UiSkin.apply_art_button(_close_button, UiSkin.BUTTON_CLOSE):
 		_close_button.custom_minimum_size = Vector2(72, 72)
-	for control: Control in [_sheet_panel, _toast]:
+	for control: Control in [_sheet, _toast]:
 		UiSkin.apply_panel(control, UiSkin.MENU_PANEL, UiSkin.MENU_MARGIN, UiSkin.MENU_PADDING)
 	UiSkin.apply_progress(_order_bar)
 
@@ -258,16 +287,39 @@ func _apply_skin() -> void:
 func _refresh() -> void:
 	if _game == null:
 		return
-	var order := _game.orders
-	if order.definition != null:
-		_order_bar.max_value = order.get_target()
-		_fill_order_bar(order.progress)
-		_order_label.text = tr("ORDER_DONE_SHORT") if order.rewarded \
-				else "%s %d/%d" % [tr(order.definition.short_label), order.progress, order.get_target()]
-	if _sheet != Sheet.NONE:
-		_rebuild_cards()
+	_refresh_order()
+	_refresh_floor_nav()
+	if _combo_label.visible and _game.combo.count >= COMBO_VISIBLE_FROM:
+		_combo_label.text = tr("COMBO") % _game.combo.count
+	_sheet.rebuild()
 	_update_badges()
 	_update_hint()
+
+
+func _refresh_order() -> void:
+	var orders := _game.orders
+	if orders.definition == null:
+		return
+	if _order_bar.max_value != orders.get_target():
+		# Another order: its bar starts empty instead of sliding between two scales.
+		_order_bar.value = 0.0
+		_order_bar.max_value = orders.get_target()
+	_fill_order_bar(orders.progress)
+	var text := tr(orders.definition.short_label)
+	if orders.all_done:
+		text = tr("ORDER_DONE_SHORT" if orders.get_sequence().size() == 1 else "ORDERS_ALL_DONE")
+	elif not orders.definition.is_state_goal():
+		text = "%s %d/%d" % [text, orders.progress, orders.get_target()]
+	_order_label.text = text
+	_update_hint()
+	_update_sheet()
+
+
+## Counters and prices on the open page; the cards themselves are rebuilt only by _refresh(), so a
+## sale never replaces a button under the player's finger.
+func _update_sheet() -> void:
+	if is_sheet_open():
+		_sheet.update_cards()
 
 
 ## The bar slides to its new value instead of jumping.
@@ -288,19 +340,14 @@ func _on_gold_changed(gold: int, change: int) -> void:
 		_coin_icon.scale = Vector2(1.25, 1.25)
 		_coin_tween = create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		_coin_tween.tween_property(_coin_icon, "scale", Vector2.ONE, 0.2)
-	_update_cards()
+	_update_sheet()
 	_update_badges()
 	_update_hint()
 
 
 func _update_badges() -> void:
-	var build_ready := false
-	for def in _game.data.machines_by_cost():
-		build_ready = build_ready or _game.can_build(def.id)
-	var upgrade_ready := false
-	for def: UpgradeDefinition in _game.data.upgrades.values():
-		upgrade_ready = upgrade_ready or (_game.is_upgrade_unlocked(def.id) and not _game.has_upgrade(def.id) \
-				and _game.economy.can_afford(def.cost))
+	var build_ready := _next_build_hint() != ""
+	var upgrade_ready := _next_upgrade_hint() != ""
 	_build_tab.theme_type_variation = &"TabButtonAlert" if build_ready else &"TabButton"
 	var build_art := UiSkin.tab_texture(&"build_alert" if build_ready else &"build")
 	if build_art != null:
@@ -308,29 +355,182 @@ func _update_badges() -> void:
 	_upgrade_tab.theme_type_variation = &"TabButtonAlert" if upgrade_ready else &"TabButton"
 
 
-## One short line, only when there is something to do right now. The first sort is taught by the
-## wordless TutorialGuide, so no text is shown while it runs.
+## One short line that always tells the next goal. The first sort is taught by the wordless
+## TutorialGuide, so no text is shown while it runs.
 func _update_hint() -> void:
 	var text := ""
-	var factory := _game.factory
-	var gold := _game.economy.gold
-	if not factory.is_tutorial_active():
-		for def in _game.data.machines_by_cost():
-			if text.is_empty() and _game.can_build(def.id):
-				text = tr("HINT_BUILD") % tr(def.display_name)
-		for def: UpgradeDefinition in _game.data.upgrades.values():
-			if text.is_empty() and _game.is_upgrade_unlocked(def.id) and not _game.has_upgrade(def.id) and gold >= def.cost:
-				text = tr("HINT_UPGRADE") % tr(def.display_name)
+	if not _game.factory.is_tutorial_active():
+		text = _goal_hint()
+		if text.is_empty():
+			text = _next_build_hint()
+		if text.is_empty():
+			text = _next_upgrade_hint()
+	var side := HINT_SIDE if _floor_nav.visible or _combo_label.visible else 16.0
+	_hint_label.offset_left = side
+	_hint_label.offset_right = -side
+	var width := get_viewport().get_visible_rect().size.x - _margins.x - _margins.z - side * 2.0
+	_hint_label.add_theme_font_size_override(&"font_size",
+			BuildSlot.fit_font_size(_hint_label.get_theme_font(&"font"), text, HINT_FONT_SIZE, width))
 	_hint_label.text = text
 	_hint_label.visible = not text.is_empty()
 
 
-func _on_order_completed(reward: int) -> void:
-	_show_toast(tr("TOAST_ORDER") % reward)
+## What the active order needs next: "Build: X" when affordable, "Goal: X, 250 gold" while saving, or
+## what to do. "" when all orders are done.
+func _goal_hint() -> String:
+	var orders := _game.orders
+	if orders.definition == null or orders.all_done:
+		return ""
+	var order := orders.definition
+	var key := "HINT_BUILD"
+	var target: Resource = null
+	match StringName(order.goal):
+		OrderDefinition.BUILD:
+			target = _game.data.machines.get(order.target_id)
+		OrderDefinition.UPGRADE:
+			target = _game.data.upgrades.get(order.target_id)
+			key = "HINT_UPGRADE"
+		OrderDefinition.UNLOCK_FLOOR:
+			target = _game.data.floors.get(order.target_id)
+			key = "HINT_OPEN"
+		OrderDefinition.SELL, OrderDefinition.PRODUCE:
+			var maker := _game.data.machine_producing(order.target_id)
+			if maker != null and not _game.floors.has_machine(maker.id):
+				target = maker
+			elif _forge_is_starving(maker):
+				return tr("HINT_ROUTING")
+	if target == null:
+		return tr(order.description)
+	if _game.economy.can_afford(target.cost):
+		return tr(key) % tr(target.display_name)
+	return tr("HINT_GOAL") % [tr(target.display_name), target.cost]
 
 
-func _show_toast(text: String) -> void:
+## The order needs a machine fed by the ingot transfer, but the ingots are being sold.
+func _forge_is_starving(maker: MachineDefinition) -> bool:
+	var transfer := _game.floors.transfer
+	return maker != null and maker.recipe.uses(transfer.resource_id) \
+			and transfer.mode == ResourceTransfer.Mode.SELL and transfer.stored == 0
+
+
+## Something that can be built or opened with the current gold, or "".
+func _next_build_hint() -> String:
+	for floor_id in _game.floors.open_ids():
+		for def in _game.data.machines_of_floor(floor_id):
+			if _game.can_build(def.id):
+				return tr("HINT_BUILD") % tr(def.display_name)
+	for def in _game.data.floors_in_order():
+		if _game.can_open_floor(def.id):
+			return tr("HINT_OPEN") % tr(def.display_name)
+	return ""
+
+
+func _next_upgrade_hint() -> String:
+	for def in _game.data.upgrades_by_cost():
+		if _game.is_upgrade_unlocked(def.id) and not _game.has_upgrade(def.id) and _game.economy.can_afford(def.cost):
+			return tr("HINT_UPGRADE") % tr(def.display_name)
+	return ""
+
+
+# --- Floors -------------------------------------------------------------------------------
+
+## One small button per open floor; hidden while there is only one.
+func _refresh_floor_nav() -> void:
+	for def in _game.data.floors_in_order():
+		if not _game.floors.is_open(def.id):
+			continue
+		if not _floor_buttons.has(def.id):
+			_floor_buttons[def.id] = _make_floor_button(def)
+		_floor_buttons[def.id].set_pressed_no_signal(def.id == _game.floors.shown_id)
+	_floor_nav.visible = _floor_buttons.size() > 1
+
+
+func _make_floor_button(def: FloorDefinition) -> Button:
+	var button := Button.new()
+	button.name = "Floor%d" % def.index
+	button.toggle_mode = true
+	button.theme_type_variation = &"TabButton"
+	button.custom_minimum_size = Vector2(66, 62)
+	button.icon = Art.texture(def.icon_path)
+	button.expand_icon = true
+	button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	if button.icon == null:
+		button.text = str(def.index)
+	button.pressed.connect(func() -> void:
+		sfx.emit(&"click")
+		close_sheet()
+		_game.floors.show_floor(def.id)
+		_refresh_floor_nav())
+	_floor_nav.add_child(button)
+	return button
+
+
+# --- Combo --------------------------------------------------------------------------------
+
+func _on_combo_changed(count: int) -> void:
+	if count < COMBO_VISIBLE_FROM:
+		return  # _on_combo_ended hides the counter
+	_combo_label.text = tr("COMBO") % count
+	_combo_label.modulate = Color.WHITE
+	if not _combo_label.visible:
+		_combo_label.visible = true
+		_update_hint()
+	_pop_combo(1.12)
+
+
+func _on_combo_milestone(count: int, reward: int) -> void:
+	_combo_label.text = tr("COMBO_BONUS") % [count, reward]
+	_combo_label.modulate = Color(1, 0.8, 0.35)
+	_pop_combo(1.3)
+
+
+## End of a series: the counter turns red and fades out.
+func _on_combo_ended(_count: int) -> void:
+	if _combo_tween != null:
+		_combo_tween.kill()
+	_combo_label.scale = Vector2.ONE
+	_combo_label.modulate = Color(1, 0.5, 0.4)
+	_combo_tween = create_tween()
+	_combo_tween.tween_property(_combo_label, "modulate:a", 0.0, 0.6)
+	_combo_tween.tween_callback(func() -> void:
+		_combo_label.visible = false
+		_update_hint())
+
+
+func _pop_combo(size: float) -> void:
+	if _combo_tween != null:
+		_combo_tween.kill()
+	_combo_label.pivot_offset = Vector2(_combo_label.size.x, _combo_label.size.y * 0.5)
+	_combo_label.scale = Vector2.ONE * size
+	_combo_tween = create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_combo_tween.tween_property(_combo_label, "scale", Vector2.ONE, 0.3)
+
+
+# --- Toast --------------------------------------------------------------------------------
+
+func _on_order_completed(order: OrderDefinition) -> void:
+	_queue_toast(tr("TOAST_ORDER") % order.reward)
+
+
+func _on_floor_opened(floor_id: StringName) -> void:
+	var tip: String = _game.data.floors[floor_id].tip
+	if tip != "":
+		_queue_toast(tr(tip), true)
+
+
+## Several messages can come at once (orders finished early): they are shown one by one.
+func _queue_toast(text: String, is_tip := false) -> void:
+	if _toast.visible:
+		_toast_queue.append([text, is_tip])
+	else:
+		_show_toast(text, is_tip)
+
+
+func _show_toast(text: String, is_tip := false) -> void:
+	_tip_visible = is_tip
+	_toast_label.theme_type_variation = &"HintLabel" if is_tip else &"TitleLabel"
 	_toast_label.text = text
+	_place_toast(is_tip)
 	_toast.visible = true
 	_toast.pivot_offset = _toast.size * 0.5
 	_toast.scale = Vector2(0.5, 0.5)
@@ -339,18 +539,50 @@ func _show_toast(text: String) -> void:
 		_toast_tween.kill()
 	_toast_tween = create_tween()
 	_toast_tween.tween_property(_toast, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	_toast_tween.tween_interval(1.8)
+	_toast_tween.tween_interval(TIP_TIME if is_tip else (TOAST_TIME if _toast_queue.is_empty() else 1.0))
 	_toast_tween.tween_property(_toast, "modulate:a", 0.0, 0.4)
-	_toast_tween.tween_callback(func() -> void: _toast.visible = false)
-	_toast_burst.position = _toast.get_global_rect().get_center()
-	_toast_burst.restart()
+	_toast_tween.tween_callback(_close_toast)
+	if not is_tip:
+		_toast_burst.position = _toast.get_global_rect().get_center()
+		_toast_burst.restart()
 
 
-# --- Sheets and cards ---------------------------------------------------------------------
+## Messages pop up in the middle. The tip sits above the bottom bar, so the bins it talks about stay visible.
+func _place_toast(is_tip: bool) -> void:
+	_toast.anchor_top = 1.0 if is_tip else 0.42
+	_toast.anchor_bottom = _toast.anchor_top
+	_toast.grow_vertical = Control.GROW_DIRECTION_BEGIN if is_tip else Control.GROW_DIRECTION_BOTH
+	var bottom := -(EDGE + BOTTOM_BAR_HEIGHT + PLAY_GAP)
+	_toast.offset_top = bottom if is_tip else -70.0
+	_toast.offset_bottom = bottom if is_tip else 70.0
+	_toast.offset_left = -230.0
+	_toast.offset_right = 230.0
+
+
+func _close_toast() -> void:
+	_toast.visible = false
+	_tip_visible = false
+	_show_next_toast()
+
+
+## The tip waits until the menu is closed.
+func _show_next_toast() -> void:
+	if _toast.visible or _toast_queue.is_empty() or (_toast_queue[0][1] and is_sheet_open()):
+		return
+	_show_toast.callv(_toast_queue.pop_front())
+
+
+func _close_tip() -> void:
+	if _tip_visible:
+		_toast_tween.kill()
+		_close_toast()
+
+
+# --- Tabs ---------------------------------------------------------------------------------
 
 func _on_tab_pressed(sheet: Sheet) -> void:
 	sfx.emit(&"click")
-	if _sheet == sheet:
+	if _sheet.page == sheet:
 		close_sheet()
 	else:
 		open_sheet(sheet)
@@ -359,197 +591,12 @@ func _on_tab_pressed(sheet: Sheet) -> void:
 
 
 func _on_field_tapped() -> void:
-	if _sheet != Sheet.NONE:
+	_close_tip()
+	if is_sheet_open():
 		close_sheet()
 
 
 func _sync_tabs() -> void:
-	_build_tab.set_pressed_no_signal(_sheet == Sheet.BUILD)
-	_upgrade_tab.set_pressed_no_signal(_sheet == Sheet.UPGRADE)
-	_orders_tab.set_pressed_no_signal(_sheet == Sheet.ORDERS)
-
-
-func _rebuild_cards() -> void:
-	for child in _cards.get_children():
-		_cards.remove_child(child)
-		child.queue_free()
-	_card_updaters.clear()
-	_card_bar = null
-	match _sheet:
-		Sheet.BUILD:
-			_sheet_title.text = "TITLE_BUILD"
-			for def in _game.data.machines_by_cost():
-				_add_machine_card(def)
-		Sheet.UPGRADE:
-			_sheet_title.text = "TITLE_UPGRADES"
-			for def: UpgradeDefinition in _game.data.upgrades.values():
-				_add_upgrade_card(def)
-		Sheet.ORDERS:
-			_sheet_title.text = "TITLE_ORDERS"
-			_add_order_card()
-		Sheet.SETTINGS:
-			_sheet_title.text = "TITLE_SETTINGS"
-			_add_sound_card()
-			_add_language_card()
-			_add_export_card()
-			_add_reset_card()
-	_update_cards()
-
-
-func _update_cards() -> void:
-	for updater in _card_updaters:
-		updater.call()
-
-
-func _add_machine_card(def: MachineDefinition) -> void:
-	var row := _make_card(def.texture_path, def.display_name, def.description)
-	var button := _add_buy_button(row)
-	button.pressed.connect(func() -> void:
-		if _game.try_build(def.id):
-			close_sheet())
-	_card_updaters.append(func() -> void:
-		var built := _game.factory.has_machine(def.id)
-		_set_price_button(button, def.cost, built, "BTN_BUILT", false))
-
-
-func _add_upgrade_card(def: UpgradeDefinition) -> void:
-	var description := tr(def.description)
-	var unlocked := _game.is_upgrade_unlocked(def.id)
-	if not unlocked:
-		var required: MachineDefinition = _game.data.machines.get(def.required_machine)
-		description += "\n" + tr("REQUIRES") % (tr(required.display_name) if required else String(def.required_machine))
-	var row := _make_card(def.icon_path, def.display_name, description)
-	var button := _add_buy_button(row)
-	button.pressed.connect(func() -> void:
-		if _game.try_buy_upgrade(def.id):
-			close_sheet())
-	_card_updaters.append(func() -> void:
-		_set_price_button(button, def.cost, _game.has_upgrade(def.id), "BTN_OWNED", not _game.is_upgrade_unlocked(def.id)))
-
-
-func _add_order_card() -> void:
-	var order := _game.orders
-	if order.definition == null:
-		return
-	var row := _make_card(ICON_ORDER, order.definition.display_name, order.definition.description)
-	var text_box := row.get_child(1) as VBoxContainer
-	var bar := ProgressBar.new()
-	bar.custom_minimum_size = Vector2(0, 18)
-	bar.show_percentage = false
-	bar.step = 0.001
-	bar.max_value = order.get_target()
-	bar.value = _order_bar.value
-	UiSkin.apply_progress(bar)
-	text_box.add_child(bar)
-	_card_bar = bar
-	var reward := Label.new()
-	reward.custom_minimum_size = Vector2(150, 0)
-	reward.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	reward.theme_type_variation = &"GoldSmallLabel"
-	row.add_child(reward)
-	_card_updaters.append(func() -> void:
-		reward.text = tr("ORDER_DONE") if order.rewarded else tr("ORDER_PROGRESS") % [order.progress, order.get_target(), order.definition.reward])
-
-
-## Card with a plain (not price) button on the right.
-func _add_action_card(icon_path: String, title: String, description: String, button_text: String) -> Button:
-	var row := _make_card(icon_path, title, description)
-	var button := Button.new()
-	button.custom_minimum_size = Vector2(190, 76)
-	button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	button.text = button_text
-	button.pressed.connect(func() -> void: sfx.emit(&"click"))
-	row.add_child(button)
-	return button
-
-
-func _add_sound_card() -> void:
-	var on := _game.settings.sound_enabled
-	var button := _add_action_card(ICON_SOUND, "SOUND_TITLE", "SOUND_DESC", "BTN_ON" if on else "BTN_OFF")
-	button.pressed.connect(func() -> void:
-		_game.set_sound_enabled(not _game.settings.sound_enabled)
-		_rebuild_cards())
-
-
-func _add_language_card() -> void:
-	var current := TranslationServer.get_locale().substr(0, 2)
-	var button := _add_action_card(ICON_ORDER, "LANGUAGE_TITLE", "LANGUAGE_DESC", LANGUAGE_NAMES.get(current, "English"))
-	button.pressed.connect(func() -> void:
-		var index := GameSettings.LANGUAGES.find(current)
-		_game.set_language(GameSettings.LANGUAGES[(index + 1) % GameSettings.LANGUAGES.size()]))
-
-
-func _add_export_card() -> void:
-	var button := _add_action_card(ICON_CHEST, "EXPORT_TITLE", "EXPORT_DESC", "BTN_COPY")
-	button.pressed.connect(func() -> void:
-		var count := _game.export_playtest_log()
-		_show_toast(tr("EXPORT_DONE") % count if count > 0 else tr("EXPORT_EMPTY")))
-
-
-func _add_reset_card() -> void:
-	var button := _add_action_card(ICON_CHEST, "RESET_TITLE", "RESET_DESC", "BTN_RESET")
-	button.pressed.connect(func() -> void:
-		if _reset_armed:
-			_game.reset_progress()
-		else:
-			_reset_armed = true
-			button.text = "BTN_SURE")
-
-
-## Card = icon | title + description | (caller adds a button). Returns the row container.
-func _make_card(icon_path: String, title: String, description: String) -> HBoxContainer:
-	var panel := PanelContainer.new()
-	panel.theme_type_variation = &"CardPanel"
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 14)
-	panel.add_child(row)
-
-	var icon := TextureRect.new()
-	icon.custom_minimum_size = Vector2(88, 88)
-	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	icon.texture = Art.texture(icon_path)
-	row.add_child(icon)
-
-	var text_box := VBoxContainer.new()
-	text_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	text_box.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_child(text_box)
-	var title_label := Label.new()
-	title_label.text = title
-	title_label.theme_type_variation = &"CardTitleLabel"
-	text_box.add_child(title_label)
-	var description_label := Label.new()
-	description_label.text = description
-	description_label.theme_type_variation = &"SmallLabel"
-	description_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	text_box.add_child(description_label)
-
-	_cards.add_child(panel)
-	return row
-
-
-func _add_buy_button(row: HBoxContainer) -> Button:
-	var button := Button.new()
-	button.custom_minimum_size = Vector2(170, 84)
-	button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	button.theme_type_variation = &"BuyButton"
-	button.pressed.connect(func() -> void: sfx.emit(&"click"))
-	row.add_child(button)
-	return button
-
-
-func _set_price_button(button: Button, cost: int, done: bool, done_text: String, locked: bool) -> void:
-	if done:
-		button.text = done_text
-		button.icon = null
-		button.disabled = true
-	elif locked:
-		button.text = "BTN_LOCKED"
-		button.icon = null
-		button.disabled = true
-	else:
-		button.icon = Art.texture(ICON_COIN)
-		button.text = str(cost) if button.icon != null else tr("GOLD_PRICE") % cost
-		button.disabled = not _game.economy.can_afford(cost)
+	_build_tab.set_pressed_no_signal(_sheet.page == Sheet.BUILD)
+	_upgrade_tab.set_pressed_no_signal(_sheet.page == Sheet.UPGRADE)
+	_orders_tab.set_pressed_no_signal(_sheet.page == Sheet.ORDERS)

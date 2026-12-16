@@ -1,7 +1,8 @@
 class_name FactoryController
 extends Node2D
-## Owns the factory simulation: mining, the belt, routing, machines and selling.
-## Runs on a fixed step (_physics_process -> step()), so economy results do not depend on FPS.
+## Simulation of ONE production floor: its source (mine or lift), belt, routing, machines, selling.
+## GameController calls step() for every open floor on a fixed step, also for the hidden one, so
+## results depend neither on FPS nor on which floor is on screen.
 ## Every sale goes through sell_item(), which refuses to sell an item twice.
 ## Manual sorting and the AutomaticSorter both use route_to_bin().
 
@@ -13,6 +14,8 @@ signal sort_failed(resource_id: StringName, bin_id: StringName)
 signal tutorial_finished(by_player: bool)
 ## An item reached the end of the belt unsorted.
 signal item_missed(resource_id: StringName)
+## A machine finished a product (before it is sold or sent on).
+signal item_produced(resource_id: StringName)
 signal build_slot_tapped(slot_id: StringName)
 signal field_tapped
 signal sfx(event: StringName)
@@ -22,13 +25,21 @@ const GRID_SIZE := Vector2i(6, 8)
 const MAX_FIELD_SCALE := 1.15
 const FLOOR_TEXTURE := "res://assets/environment/dungeon_floor.png"
 const STATION_ID := &"trading_station"
+const LIFT_ID := &"lift"
+const BELT_ID := &"belt"
 const FLY_TO_BIN := 0.35
 const FLY_TO_MACHINE := 0.5
 const FLY_TO_STATION := 0.6
 const FLY_UNSORTED := 0.3
+const FLY_TO_BELT := 0.5
+## Belt products (planks) waiting for a free place at the belt entrance.
+const SUPPLY_CAPACITY := 2
 
-## Turn off to drive the simulation manually with step() (tests).
-var simulation_running := true
+## Items stop and wait at the end of the belt instead of being sold unsorted (floor 2: materials are
+## never wasted while the player is on the other floor).
+@export var belt_holds_items := false
+
+var floor_id: StringName = &""
 var data: GameData
 var economy: EconomyManager
 var bins: Array[StorageBin] = []
@@ -39,6 +50,13 @@ var stats := {"spawned": 0, "sold": 0, "sold_unsorted": 0, "manual_sorted": 0, "
 var _items: Array[ResourceItem] = []
 var _flights: Array[ResourceItem] = []
 var _machines: Array[ProcessingMachine] = []
+var _sorters: Array[AutomaticSorter] = []
+var _transfer_out: ResourceTransfer
+var _transfer_in: ResourceTransfer
+## Belt products waiting at the entrance, and those still flying to it.
+var _supply: Array[StringName] = []
+var _supply_incoming := 0
+var _last_supplied: StringName = &""
 var _next_item_id := 1
 ## While true the mine does not produce (first-sort tutorial).
 var mine_paused := false
@@ -47,13 +65,15 @@ var tutorial_item: ResourceItem = null
 var tutorial_time := 0.0
 
 @onready var conveyor: ConveyorController = $Conveyor
-@onready var mine: Mine = $Mine
+## Only on the mining floor.
+@onready var mine: Mine = get_node_or_null("Mine")
+@onready var lift: ResourceLift = get_node_or_null("Lift")
 @onready var station: TradingStation = $TradingStation
 @onready var input: SortingInput = $SortingInput
 @onready var _floor: Sprite2D = $Floor
 @onready var _items_root: Node2D = $Items
 @onready var _fx: FxLayer = $Fx
-@onready var _guide: TutorialGuide = $TutorialGuide
+@onready var _guide: TutorialGuide = get_node_or_null("TutorialGuide")
 
 
 func _ready() -> void:
@@ -70,7 +90,10 @@ func setup(game_data: GameData, economy_manager: EconomyManager) -> void:
 	data = game_data
 	economy = economy_manager
 	conveyor.configure(data.balance.conveyor_travel_time, data.balance.item_spacing)
-	mine.configure(data.balance)
+	if belt_holds_items:
+		conveyor.hold_at = conveyor.length - 0.5
+	if mine != null:
+		mine.configure(data.balance)
 	for slot: BuildSlot in slots.values():
 		var def: MachineDefinition = data.machines.get(slot.machine_id)
 		if def != null:
@@ -84,28 +107,57 @@ func setup(game_data: GameData, economy_manager: EconomyManager) -> void:
 	_on_gold_changed(economy.gold, 0)
 
 
-func _physics_process(delta: float) -> void:
-	if simulation_running and data != null:
-		step(delta)
+## Shown floor: visible, animated, takes input. Hidden floor: only step() runs; drawing, tweens,
+## particles and input are off (PROCESS_MODE_DISABLED).
+func set_shown(value: bool) -> void:
+	visible = value
+	process_mode = Node.PROCESS_MODE_INHERIT if value else Node.PROCESS_MODE_DISABLED
+	if not value:
+		input.clear_selection()
+		_fx.clear()
 
 
-## One fixed simulation step.
+## Products of `transfer.resource_id` made here may go to the other floor.
+func connect_transfer_out(transfer: ResourceTransfer) -> void:
+	_transfer_out = transfer
+	if lift != null:
+		lift.bind(transfer)
+
+
+## This floor gets its ingots from the transfer buffer.
+func connect_transfer_in(transfer: ResourceTransfer) -> void:
+	_transfer_in = transfer
+	if lift != null:
+		lift.bind(transfer)
+
+
+## One fixed simulation step. The shared economy clock is advanced by GameController.
 func step(delta: float) -> void:
 	for item in _items:
 		item.store_previous_position()
-	economy.tick(delta)
 	if tutorial_item != null:
 		tutorial_time += delta
-	var mined := mine.step(delta, conveyor.can_accept_new_item() and not mine_paused)
-	if mined != &"":
-		_spawn_on_conveyor(mined)
+	var entering := &""
+	if mine != null:
+		entering = mine.step(delta, conveyor.can_accept_new_item() and not mine_paused)
+	elif conveyor.can_accept_new_item():
+		entering = _next_supply()
+	if entering != &"":
+		_spawn_on_conveyor(entering)
 	for item in conveyor.step(delta):
 		_send_unsorted_to_station(item)
+	if belt_holds_items:
+		for sorter in _sorters:
+			sorter.sweep()
 	for machine in _machines:
+		machine.output_blocked = machine.definition.output_to_belt and _supply.size() + _supply_incoming >= SUPPLY_CAPACITY
 		var produced := machine.step(delta)
 		for resource_id in produced:
 			for i in produced[resource_id]:
-				_ship_product(resource_id, machine)
+				item_produced.emit(resource_id)
+				_ship_product(resource_id, machine, i)
+			if machine.last_batch_bonus:
+				_show_bonus(machine)
 	_step_flights(delta)
 	_prune_items()
 	if tutorial_item != null and tutorial_item.state != ResourceItem.State.ON_CONVEYOR:
@@ -201,7 +253,7 @@ func try_manual_sort(item: ResourceItem, bin: StorageBin) -> bool:
 	if not bin.accepts_resource(item.definition.id):
 		bin.play_reject()
 		item.play_error()
-		sfx.emit(&"sort_error")
+		_play(&"sort_error")
 		sort_failed.emit(item.definition.id, bin.bin_id)
 		return false
 	route_to_bin(item, bin)
@@ -210,7 +262,7 @@ func try_manual_sort(item: ResourceItem, bin: StorageBin) -> bool:
 	if item == tutorial_item:
 		end_tutorial(true)
 	item_sorted.emit(item.definition.id, true)
-	sfx.emit(&"sort_ok")
+	_play(&"sort_ok")
 	return true
 
 
@@ -247,8 +299,14 @@ func sell_item(item: ResourceItem, price: int, at: Vector2) -> bool:
 		_fx.coin_burst(at)
 	item.despawn()
 	item_sold.emit(item.definition.id, price)
-	sfx.emit(&"sell")
+	_play(&"sell")
 	return true
+
+
+## Sounds of a hidden floor are not heard.
+func _play(event: StringName) -> void:
+	if visible:
+		sfx.emit(event)
 
 
 func _spawn_on_conveyor(resource_id: StringName) -> ResourceItem:
@@ -300,20 +358,65 @@ func _on_reached_bin(item: ResourceItem, bin: StorageBin) -> void:
 		_fly(item, target, FLY_TO_MACHINE, bin.output_slot_id, _on_reached_machine.bind(machine))
 	else:
 		# No machine yet, or its queue is full: sell the raw resource.
-		sell_item(item, item.definition.sell_price, bin.position + Vector2(0, -50))
+		sell_item(item, item.sell_price, bin.position + Vector2(0, -50))
 
 
 func _on_reached_machine(item: ResourceItem, machine: ProcessingMachine) -> void:
 	machine.enqueue(item)
 
 
-func _ship_product(resource_id: StringName, machine: ProcessingMachine) -> void:
-	var item := spawn_item(resource_id, machine_point(machine, machine.output_offset))
+## Product destination: this floor's belt, the other floor's buffer (if it has room), or the station.
+## `index` > 0 for the extra items of a batch: they start a little aside, so both are visible.
+func _ship_product(resource_id: StringName, machine: ProcessingMachine, index := 0) -> void:
+	var item := spawn_item(resource_id, machine_point(machine, machine.output_offset) + Vector2(34, -14) * index)
 	if item == null:
 		return
+	if machine.product_price >= 0:
+		item.sell_price = machine.product_price
 	item.appear()
+	if machine.definition.output_to_belt:
+		_supply_incoming += 1
+		_fly(item, conveyor.point_at(0.0), FLY_TO_BELT, BELT_ID, _on_reached_belt_entrance)
+		return
+	if _transfer_out != null and _transfer_out.try_reserve(resource_id):
+		_fly(item, lift.position, FLY_TO_STATION, LIFT_ID, _on_reached_lift)
+		return
 	_fly(item, station.intake_position(), FLY_TO_STATION, STATION_ID,
-			_on_reached_station.bind(item.definition.sell_price))
+			_on_reached_station.bind(item.sell_price))
+
+
+## Short feedback for a double batch, from the existing effects.
+func _show_bonus(machine: ProcessingMachine) -> void:
+	var at := machine_point(machine, Vector2(0, -20))
+	_fx.popup_text(at, tr("POPUP_BONUS"), Color(0.6, 1, 0.5), 34)
+	_fx.sparkle_burst(at)
+
+
+func _on_reached_lift(item: ResourceItem) -> void:
+	item.state = ResourceItem.State.CONSUMED
+	item.despawn()
+	_transfer_out.deliver()
+
+
+func _on_reached_belt_entrance(item: ResourceItem) -> void:
+	_supply_incoming -= 1
+	_supply.append(item.definition.id)
+	item.state = ResourceItem.State.CONSUMED
+	item.despawn()
+
+
+## Next material for the belt: ingots from the buffer and local products take turns, so a surplus of
+## one never keeps the other off the belt.
+func _next_supply() -> StringName:
+	var ingots := _transfer_in != null and _transfer_in.stored > 0
+	if ingots and (_supply.is_empty() or _last_supplied != _transfer_in.resource_id):
+		_transfer_in.take()
+		_last_supplied = _transfer_in.resource_id
+		return _last_supplied
+	if _supply.is_empty():
+		return &""
+	_last_supplied = _supply.pop_front()
+	return _last_supplied
 
 
 func _send_unsorted_to_station(item: ResourceItem) -> void:
@@ -338,10 +441,14 @@ func _prune_items() -> void:
 # --- Machines -----------------------------------------------------------------------------
 
 func has_machine(machine_id: StringName) -> bool:
+	return get_machine(machine_id) != null
+
+
+func get_machine(machine_id: StringName) -> FactoryMachine:
 	for slot: BuildSlot in slots.values():
 		if not slot.is_empty() and slot.machine.definition.id == machine_id:
-			return true
-	return false
+			return slot.machine
+	return null
 
 
 ## Factory-local point at `offset` from a machine, ignoring the machine's own (animated) scale.
@@ -388,16 +495,74 @@ func place_machine(machine_id: StringName, slot_id: StringName, animate := true)
 	machine.setup(def, self)
 	if machine is ProcessingMachine:
 		_machines.append(machine as ProcessingMachine)
+	elif machine is AutomaticSorter:
+		_sorters.append(machine as AutomaticSorter)
 	for bin in bins:
-		if bin.output_slot_id == slot_id:
+		if bin.output_slot_id == slot_id and bin.feed_belt:
 			conveyor.add_feed_belt(bin.position + Vector2(0, 40), machine_point(machine, machine.input_offset))
 	if animate:
-		_fx.popup_text(slot.position + Vector2(0, -100), tr("POPUP_BUILT"), Color(0.6, 1, 0.5), 36)
+		_fx.popup_text(Vector2(slot.position.x, maxf(slot.position.y - 100.0, 110.0)), tr("POPUP_BUILT"), Color(0.6, 1, 0.5), 36)
 		_fx.coin_burst(slot.position)
 		_fx.sparkle_burst(slot.position)
-		sfx.emit(&"build")
+		_play(&"build")
 	_on_gold_changed(economy.gold, 0)
 	return true
+
+
+# --- Save / load ----------------------------------------------------------------------------
+
+## Materials between the buffer and the forge (only on a floor whose belt holds items): the belt,
+## items flying to a bin (put back on the belt at their last place) and products for the belt.
+## Items flying to a machine are part of that machine's state. Floor 1 belt items are not saved.
+func get_transit_state() -> Dictionary:
+	var belt: Array = []
+	var supply: Array = _supply.map(func(id: StringName) -> String: return String(id))
+	if belt_holds_items:
+		for item in _items:
+			var to_bin := item.state == ResourceItem.State.ROUTED and _has_bin(item.destination_id)
+			if item.state == ResourceItem.State.ON_CONVEYOR or to_bin:
+				belt.append([String(item.definition.id), snappedf(item.distance, 0.1)])
+			elif item.state == ResourceItem.State.ROUTED and item.destination_id == BELT_ID:
+				supply.append(String(item.definition.id))
+	return {"belt": belt, "supply": supply}
+
+
+func restore_transit(state: Dictionary) -> void:
+	var belt: Array = state.get("belt", []).filter(func(entry: Variant) -> bool:
+		return entry is Array and entry.size() == 2 and data.resources.has(StringName(str(entry[0]))))
+	belt.sort_custom(func(a: Array, b: Array) -> bool: return float(a[1]) > float(b[1]))
+	for entry: Array in belt:
+		var item := spawn_item(StringName(str(entry[0])), conveyor.point_at(float(entry[1])))
+		conveyor.add_item(item)
+		item.distance = clampf(float(entry[1]), 0.0, conveyor.length)
+		item.sim_position = conveyor.point_at(item.distance)
+		item.store_previous_position()
+	for id: Variant in state.get("supply", []):
+		if data.resources.has(StringName(str(id))):
+			_supply.append(StringName(str(id)))
+
+
+## Refills a machine from ProcessingMachine.get_state(): queued materials and the running batch.
+func restore_machine(machine_id: StringName, state: Dictionary) -> void:
+	var machine := get_machine(machine_id) as ProcessingMachine
+	if machine == null:
+		return
+	var waiting: Dictionary = state.get("waiting", {})
+	for key: Variant in waiting:
+		var id := StringName(str(key))
+		for i in int(waiting[key]):
+			if not machine.reserve(id):
+				break
+			machine.enqueue(spawn_item(id, machine_point(machine, machine.input_offset)))
+	machine.restore_batch(bool(state.get("working", false)), float(state.get("progress", 0.0)),
+			int(state.get("bonus_batches", 0)))
+
+
+func _has_bin(bin_id: StringName) -> bool:
+	for bin in bins:
+		if bin.bin_id == bin_id:
+			return true
+	return false
 
 
 # --- First-sort tutorial --------------------------------------------------------------------
@@ -406,7 +571,7 @@ func place_machine(machine_id: StringName, slot_id: StringName, animate := true)
 ## until the player sorts it by hand. The guide points at the item, then at its bin.
 func start_tutorial(resource_id: StringName, hold_distance: float) -> ResourceItem:
 	var bin := find_bin_for(resource_id)
-	if bin == null or tutorial_item != null:
+	if bin == null or tutorial_item != null or mine == null or _guide == null:
 		return null
 	var item := _spawn_on_conveyor(resource_id)
 	if item == null:

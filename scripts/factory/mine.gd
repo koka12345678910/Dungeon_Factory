@@ -76,7 +76,7 @@ func _draw() -> void:
 
 
 func _play_bump() -> void:
-	if not is_inside_tree():
+	if not is_visible_in_tree():
 		return
 	if _tween != null:
 		_tween.kill()

@@ -70,6 +70,7 @@ func _run() -> void:
 	await _shot("08_order_complete")
 
 	await _wait(2.5)
+	await _floor_2()
 	_game.economy.set_gold(1234567)
 	for sheet: Array in [[HUD.Sheet.ORDERS, "09_orders_sheet"], [HUD.Sheet.SETTINGS, "10_settings_sheet"]]:
 		_game.hud.open_sheet(sheet[0])
@@ -78,6 +79,50 @@ func _run() -> void:
 
 	SaveManager.new(SAVE).delete()
 	quit()
+
+
+## Second floor: opening, hand feeding, automation, menus and the combo counter.
+func _floor_2() -> void:
+	_game.economy.set_gold(5000)
+	_game.try_buy_upgrade(&"mine_speed")
+	_game.hud.open_sheet(HUD.Sheet.BUILD)
+	await _wait(0.4)
+	await _shot("11_build_with_floor_2")
+	_game.hud.close_sheet()
+	_game.try_open_floor(&"blacksmith")
+	await _wait(0.5)
+	await _shot("12_floor_2_empty")
+	_game.try_build(&"sawmill")
+	_game.try_build(&"forge")
+	for i in 60 * 25:
+		_game.step(1.0 / 60.0)
+	for i in 5:
+		_game.combo.record_success()
+	await _wait(0.25)
+	await _shot("13_floor_2_by_hand")
+	_game.try_build(&"feeder")
+	for i in 60 * 12:
+		_game.step(1.0 / 60.0)
+	await _wait(1.2)
+	await _shot("14_floor_2_automated")
+	_game.hud.open_sheet(HUD.Sheet.BUILD)
+	await _wait(0.4)
+	await _shot("15_build_floor_2")
+	_game.hud.open_sheet(HUD.Sheet.UPGRADE)
+	await _wait(0.4)
+	await _shot("16_upgrades_floor_2")
+	_game.hud.close_sheet()
+	_game.floors.show_floor(&"mining")
+	await _wait(1.0)
+	await _shot("17_floor_1_with_lift")
+	_game.try_buy_upgrade(&"smelter_2")
+	var smelter := _game.floors.get_machine(&"smelter") as ProcessingMachine
+	for i in 60 * 120:
+		_game.step(1.0 / 60.0)
+		if smelter.last_batch_bonus:
+			break
+	await _wait(0.15)
+	await _shot("18_bonus_ingot")
 
 
 func _wait(seconds: float) -> void:

@@ -1,6 +1,9 @@
 # Android build
 
-Status (2026-12-16): **debug APK built** — `build/android/DungeonFactory-0.2.1-debug.apk`
+**0.3.1: no APK yet.** The preset is ready (versionName 0.3.1, code 6), but the SDK packages Godot 4.8 needs
+are not installed on this PC, and stand-in packages are no longer used. Install them (below), then export.
+
+Last APK, version 0.2.1 (2026-12-16; it still has the layout bug fixed in 0.2.2): **debug APK built** — `build/android/DungeonFactory-0.2.1-debug.apk`
 (58 MB, not committed). **Never run on a phone or emulator.**
 
 Checked on the PC: `apksigner verify` passes (v2 + v3, debug certificate); `aapt dump badging`
@@ -25,9 +28,8 @@ An earlier version of this file said the SDK and JDK 17 were missing. That was w
 **Godot 4.8 asks for newer SDK packages** than the installed ones (build-tools 36.1.0,
 platforms/android-36, cmdline-tools/latest). This APK was built by a throwaway copy of the editor
 pointed at a temporary SDK folder that holds the 35.0.0 apksigner under the name 36.1.0 and two
-empty folders for the others. With Gradle off, Godot uses its prebuilt template and needs the SDK
-only for signing, so this is enough for a test build. Your own editor settings were not changed.
-Install the real packages before relying on the editor's Export button or before a release.
+empty folders for the others. That was a one-off for 0.2.1. **Do not repeat it: build 0.3.0 and later only
+with the real packages installed.** Your own editor settings were not changed.
 
 ## Preset (`export_presets.cfg`, preset "Android")
 
@@ -36,7 +38,7 @@ Install the real packages before relying on the editor's Export button or before
 | Gradle build | off | uses the prebuilt templates, no Android Studio project needed |
 | Architectures | arm64-v8a, armeabi-v7a | real phones; x86 off |
 | Package | `com.dungeonfactory.prototype` | **change to your own id before any store upload** |
-| Version | code 3, name 0.2.1 | bump `version/code` for every build sent to testers |
+| Version | code 6, name 0.3.1 | bump `version/code` for every build sent to testers |
 | Icons | `assets/branding/app_icon_192.png`, adaptive 432 fg/bg | from the art pack |
 | Immersive mode | on | full screen; HUD uses the safe area for notches |
 | Permissions | none | no network, no ads, no SDKs |
@@ -57,7 +59,7 @@ GL Compatibility, `import_etc2_astc=true` (export fails without it), `quit_on_go
    - Java SDK Path = `C:\Program Files (x86)\Android\openjdk\jdk-17.0.14`
    - Android SDK Path = `C:\Program Files (x86)\Android\android-sdk`
 3. **Project → Export → Android** → Export Project → "Export With Debug" →
-   `build/android/DungeonFactory-0.2.1-debug.apk`.
+   `build/android/DungeonFactory-0.3.1-debug.apk`.
 4. Phone: enable Developer options + USB debugging, then `adb install -r <apk>`.
 
 The debug key used for the existing APK is `build/keystore/debug.keystore` (standard Android debug
@@ -82,6 +84,10 @@ Release builds need your own keystore (`keytool -genkeypair ...`) set in the pre
 | Sound | play; sell many items; toggle Sound off, restart | comfortable volume, no crackle; stays off |
 | Pause/resume | home button mid-game, wait, come back | continues, gold kept, app_paused + app_resumed logged |
 | Saving | swipe the app away from recents, reopen | machines, gold, order progress restored |
+| Factory position | buy each machine, open every menu | the factory never moves, the trading station stays visible |
+| Second floor | open it, switch floors, leave it for a minute | floor 1 keeps earning, materials on floor 2 are still there |
+| Long lists | scroll Orders and Upgrades with a finger that starts on a button | the list scrolls, nothing is bought by accident |
+| Update | install over a 0.2.1 build signed with the same key | progress is kept (migration) |
 | Export | settings → Playtest results → Copy, paste somewhere | JSON lines; also try `tools\pull_analytics.ps1` |
 | Performance | Godot remote debugger → Monitors with automation on | 60 FPS on a mid-range phone |
 

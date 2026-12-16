@@ -13,9 +13,21 @@ const DT := 1.0 / 60.0
 var _checks := 0
 var _failures: Array[String] = []
 var _current := ""
+var _errors := ScriptErrors.new()
+
+
+## Collects script errors: a test that crashes halfway must fail, not pass with fewer checks.
+class ScriptErrors extends Logger:
+	var messages: Array[String] = []
+
+	func _log_error(_function: String, file: String, line: int, code: String, rationale: String, _notify: bool,
+			error_type: int, _backtraces: Array[ScriptBacktrace]) -> void:
+		if error_type == ERROR_TYPE_SCRIPT:
+			messages.append("%s:%d %s" % [file, line, rationale if rationale != "" else code])
 
 
 func _initialize() -> void:
+	OS.add_logger(_errors)
 	_run_all.call_deferred()
 
 
@@ -67,10 +79,17 @@ func _run_all() -> void:
 		test_field_fits_between_the_bars,
 		test_runs_without_art,
 	]
+	var expansion = load("res://tests/expansion_tests.gd").new(self)
+	tests.append_array(expansion.all())
+	var polish = load("res://tests/polish_tests.gd").new(self, expansion)
+	tests.append_array(polish.all())
 	for test in tests:
 		_current = test.get_method()
 		_delete_save()
 		await test.call()
+		for message in _errors.messages:
+			_failures.append("%s: script error %s" % [_current, message])
+		_errors.messages.clear()
 	_delete_save()
 	# Let the audio thread drop sounds that were still playing, so exit reports no leftovers.
 	await create_timer(1.5).timeout
@@ -106,7 +125,7 @@ func new_game(sequence: Array[StringName] = [], seed_value := 12345, options := 
 	for key: String in options:
 		game.set(key, options[key])
 	root.add_child(game)
-	game.factory.simulation_running = false
+	game.simulation_running = false
 	game.factory.mine.set_seed(seed_value)
 	game.factory.mine.set_sequence(sequence)
 	return game
@@ -119,7 +138,7 @@ func end_game(game: GameController) -> void:
 
 func run(game: GameController, seconds: float) -> void:
 	for i in roundi(seconds / DT):
-		game.factory.step(DT)
+		game.step(DT)
 
 
 ## Starting gold of the active balance profile.
@@ -160,7 +179,7 @@ func _delete_save() -> void:
 
 func test_data_loaded() -> void:
 	var data := GameData.load_from_disk()
-	var prices := {&"stone": 2, &"iron_ore": 4, &"crystal": 6, &"iron_ingot": 12, &"wood_plank": 3, &"iron_sword": 35}
+	var prices := {&"stone": 2, &"iron_ore": 4, &"crystal": 6, &"iron_ingot": 12, &"wood_plank": 3, &"iron_sword": 50}
 	for id: StringName in prices:
 		check(data.resources.has(id), "resource %s exists" % id)
 		if data.resources.has(id):
@@ -168,20 +187,24 @@ func test_data_loaded() -> void:
 	var recipe := data.machines[&"smelter"].recipe
 	check(recipe.inputs.get(&"iron_ore", 0) == 1 and recipe.outputs.get(&"iron_ingot", 0) == 1, "smelter recipe")
 	check(is_equal_approx(recipe.duration, 2.0), "smelt time 2 s")
-	check(data.first_order() != null and data.first_order().amount == 5 and data.first_order().reward == 30, "order 5 ingots / 30 gold")
+	var first := data.order_sequence()[0]
+	check(first.id == &"smith_ingots" and first.amount == 5 and first.reward == 30, "order 5 ingots / 30 gold")
 	check(is_equal_approx(data.balance.mine_interval, 1.5), "mine interval 1.5 s")
 	check(data.balance.tutorial_resource == &"stone", "tutorial starts with stone")
 
 
 func test_playtest_balance_active() -> void:
 	var data := GameData.load_from_disk()
-	check(data.profile_id() == &"v0_2_playtest", "active profile v0_2_playtest (%s)" % data.profile_id())
+	check(data.profile_id() == &"v0_3_1_playtest", "active profile v0_3_1_playtest (%s)" % data.profile_id())
 	check(data.balance.get_starting_gold() == 60, "starting gold 60")
 	check(data.machines[&"smelter"].cost == 80, "smelter 80")
 	check(data.machines[&"sorter"].cost == 250, "auto sorter 250")
 	check(data.upgrades[&"mine_speed"].cost == 150, "mine upgrade 150")
 	check(is_equal_approx(data.balance.mine_interval, 1.5) and is_equal_approx(data.balance.conveyor_travel_time, 7.5),
 			"other values unchanged")
+	var previous := GameData.load_from_disk("v0_2_playtest")
+	check(previous.machines[&"sorter"].cost == 250 and previous.order_sequence().size() == 1 and not previous.balance.is_combo_enabled(),
+			"0.2 profile keeps its prices, one order and no combo")
 
 
 func test_balance_rollback_profile() -> void:
@@ -257,7 +280,7 @@ func test_belt_keeps_spacing() -> void:
 	game.factory.mine.interval = 0.2
 	var ok := true
 	for i in 600:
-		game.factory.step(DT)
+		game.step(DT)
 		var belt := game.factory.conveyor.items
 		for j in range(1, belt.size()):
 			if belt[j - 1].distance - belt[j].distance < game.factory.conveyor.spacing - 0.01:
@@ -518,7 +541,7 @@ func test_full_automation_earns_alone() -> void:
 	check(stats.auto_sorted > 40, "sorter routed %d items" % stats.auto_sorted)
 	check(stats.manual_sorted == 0, "no manual input")
 	check(game.economy.gold > 200, "factory earns on its own (gold %d)" % game.economy.gold)
-	check(game.orders.rewarded, "order completed by automation")
+	check(game.orders.is_completed(&"smith_ingots"), "order completed by automation")
 	check(game.economy.get_income_per_second() > 2.0, "income/s %.2f" % game.economy.get_income_per_second())
 	await end_game(game)
 
@@ -546,12 +569,12 @@ func test_order_reward_once() -> void:
 	for i in 4:
 		game.orders.record_sale(&"iron_ingot")
 	game.orders.record_sale(&"stone")
-	check(game.economy.gold == s and not game.orders.rewarded, "4/5: no reward yet")
+	check(game.economy.gold == s and not game.orders.is_completed(&"smith_ingots"), "4/5: no reward yet")
 	game.orders.record_sale(&"iron_ingot")
 	check(game.economy.gold == s + 30, "reward 30 paid")
 	for i in 5:
 		game.orders.record_sale(&"iron_ingot")
-	game.orders.restore(5, true)
+	game.orders.restore([&"smith_ingots"] as Array[StringName], &"hand_sorting", 0)
 	check(game.economy.gold == s + 30, "reward never paid twice")
 	await end_game(game)
 
@@ -575,7 +598,7 @@ func test_save_and_load() -> void:
 	check(loaded.economy.gold == gold, "gold restored (%d vs %d)" % [loaded.economy.gold, gold])
 	check(loaded.factory.has_machine(&"smelter") and loaded.factory.has_machine(&"sorter"), "machines restored")
 	check(loaded.has_upgrade(&"mine_speed") and is_equal_approx(loaded.factory.mine.interval, 1.2), "upgrade restored")
-	check(loaded.orders.progress == 2 and not loaded.orders.rewarded, "order progress restored")
+	check(loaded.orders.progress == 2 and not loaded.orders.is_completed(&"smith_ingots"), "order progress restored")
 	check(loaded.tutorial_done, "tutorial flag restored")
 	run(loaded, 30.0)
 	check(loaded.factory.stats.auto_sorted > 0, "restored sorter works")
@@ -691,11 +714,17 @@ func _check_inside(game: GameController, panel_name: String, screen_width: float
 	var inner := outer.grow_individual(-box.get_margin(SIDE_LEFT), -box.get_margin(SIDE_TOP),
 			-box.get_margin(SIDE_RIGHT), -box.get_margin(SIDE_BOTTOM)).grow(0.5)
 	check(outer.position.x >= -0.5 and outer.end.x <= screen_width + 0.5, "%s: %s fits the screen width (%s of %.0f)" % [context, panel_name, outer, screen_width])
+	var scroll := panel.get_node_or_null("%CardScroll") as ScrollContainer
+	if scroll != null and panel.is_ancestor_of(scroll):
+		check(inner.encloses(scroll.get_global_rect()), "%s: card list inside %s" % [context, panel_name])
 	for node in panel.find_children("*", "Control", true, false):
 		var control := node as Control
 		if not control.is_visible_in_tree() or not (control is Label or control is BaseButton or control is ProgressBar):
 			continue
-		check(inner.encloses(control.get_global_rect()), "%s: %s inside %s (%s in %s)" % [context, control.name, panel_name, control.get_global_rect(), inner])
+		var rect := control.get_global_rect()
+		if scroll != null and scroll.is_ancestor_of(control):
+			rect = Rect2(rect.position.x, inner.position.y, rect.size.x, 1.0)  # scrolled: only the width matters
+		check(inner.encloses(rect), "%s: %s inside %s (%s in %s)" % [context, control.name, panel_name, control.get_global_rect(), inner])
 		var need := control.get_minimum_size()
 		check(control.size.x >= need.x - 0.5 and control.size.y >= need.y - 0.5, "%s: %s text not clipped" % [context, control.name])
 
@@ -844,6 +873,10 @@ func test_translations_complete() -> void:
 		used.append_array([def.display_name, def.description])
 	for def: OrderDefinition in data.orders.values():
 		used.append_array([def.display_name, def.description, def.short_label])
+	for def: FloorDefinition in data.floors.values():
+		used.append(def.display_name)
+		if def.description != "":
+			used.append(def.description)
 	for key in used:
 		check(keys.has(key), "data text %s is in strings.csv" % key)
 	check(data.machines.has(&"smelter") and data.resources.has(&"iron_ore"), "ids stay untranslated")
@@ -891,13 +924,15 @@ func test_order_bar_fills_smoothly() -> void:
 	var bar := game.hud.get_node("%OrderBar") as ProgressBar
 	check(bar.get_theme_stylebox(&"fill") is StyleBoxTexture, "textured fill in use")
 	check(bar.value == 0.0 and bar.max_value == 5.0, "empty at the start")
-	for i in 5:
+	for i in 4:
 		game.orders.record_sale(&"iron_ingot")
 	# Step the tween by hand: real timers depend on how long a frame takes.
 	game.hud._bar_tween.custom_step(0.12)
 	check(bar.value > 0.0 and bar.value < 5.0, "slides towards the new value (%.2f)" % bar.value)
 	game.hud._bar_tween.custom_step(1.0)
-	check(is_equal_approx(bar.value, 5.0), "full at 100%%")
+	check(is_equal_approx(bar.value, 4.0), "reaches the new value")
+	game.orders.record_sale(&"iron_ingot")
+	check(bar.value == 0.0 and bar.max_value == 15.0, "the next order starts with an empty bar of its own length")
 	await end_game(game)
 
 

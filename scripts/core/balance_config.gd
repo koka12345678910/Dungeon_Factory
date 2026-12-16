@@ -4,7 +4,7 @@ extends Resource
 ## Playtest variants live in data/balance/profiles/ (BalanceProfile) and override a few values.
 
 @export var starting_gold := 100
-## Active playtest profile (optional). Overrides starting gold and machine/upgrade costs.
+## Active playtest profile (optional). Overrides starting gold, costs, orders and combo.
 @export var profile: BalanceProfile
 
 @export_group("Mine")
@@ -34,7 +34,17 @@ extends Resource
 @export_group("Economy")
 ## Income per second is averaged over this many seconds.
 @export var income_window := 10.0
-@export var first_order_id: StringName = &""
+## Orders in the order they are given (ids from data/orders/).
+@export var order_sequence: Array[StringName] = []
+
+@export_group("Combo")
+@export var combo_enabled := true
+## Correct manual sorts in a row -> bonus gold.
+@export var combo_rewards: Dictionary[int, int] = {}
+
+@export_group("Second floor")
+@export var transfer_resource: StringName = &"iron_ingot"
+@export var transfer_capacity := 12
 
 
 func get_starting_gold() -> int:
@@ -43,7 +53,15 @@ func get_starting_gold() -> int:
 	return starting_gold
 
 
-## Cost of a machine or upgrade: the profile's value if it has one, else the base data value.
+func get_order_sequence() -> Array[StringName]:
+	return profile.orders if profile != null and not profile.orders.is_empty() else order_sequence
+
+
+func is_combo_enabled() -> bool:
+	return combo_enabled and (profile == null or profile.combo_enabled)
+
+
+## Cost of a machine, upgrade or floor: the profile's value if it has one, else the base data value.
 func cost_of(id: StringName, base_cost: int) -> int:
 	if profile != null and profile.costs.has(id):
 		return profile.costs[id]

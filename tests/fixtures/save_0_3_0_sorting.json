@@ -1,0 +1,38 @@
+{
+	"floors": {
+		"open": [
+			"mining"
+		],
+		"shown": "mining"
+	},
+	"gold": 84,
+	"machines": [
+		{
+			"floor": "mining",
+			"machine": "smelter",
+			"slot": "smelter_slot",
+			"state": {
+				"progress": 1.61666666666667,
+				"waiting": {
+					"iron_ore": 1
+				},
+				"working": true
+			}
+		}
+	],
+	"orders": {
+		"completed": [
+			"smith_ingots"
+		],
+		"current": "hand_sorting",
+		"progress": 7
+	},
+	"transfer": {
+		"mode": "sell",
+		"stored": 0
+	},
+	"transit": {},
+	"tutorial_done": true,
+	"upgrades": [],
+	"version": 2
+}

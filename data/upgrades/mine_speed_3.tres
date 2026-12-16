@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="UpgradeDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/economy/upgrade_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"mine_speed_3"
+display_name = "UPGRADE_MINE_3"
+description = "UPGRADE_MINE_3_DESC"
+icon_path = "res://assets/ui/upgrade.png"
+cost = 350
+required_machine = &"sorter"
+required_upgrade = &"mine_speed"
+effect = &"mine_interval"
+target_machine = &""
+value = 1.0

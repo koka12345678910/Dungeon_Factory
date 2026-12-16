@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="BalanceProfile" format=3]
+
+[ext_resource type="Script" path="res://scripts/core/balance_profile.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"v0_3_playtest"
+notes = "Preliminary 0.3 numbers from the design brief: 0.2 prices plus the second floor, order sequence and combo. Orders and combo come from balance.tres."
+starting_gold = 60
+costs = Dictionary[StringName, int]({
+&"blacksmith": 500,
+&"feeder": 750,
+&"forge": 450,
+&"forge_2": 500,
+&"mine_speed": 150,
+&"mine_speed_3": 350,
+&"sawmill": 300,
+&"sawmill_2": 300,
+&"smelter": 80,
+&"smelter_2": 200,
+&"smelter_3": 450,
+&"sorter": 250
+})

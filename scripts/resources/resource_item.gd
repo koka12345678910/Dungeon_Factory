@@ -14,6 +14,8 @@ const PICK_RADIUS := 58.0
 var runtime_id := 0
 var definition: ResourceDefinition
 var state := State.ON_CONVEYOR
+## What this very item sells for. Fixed when it is created, so later upgrades never reprice it.
+var sell_price := 0
 ## Distance travelled along the conveyor, in pixels.
 var distance := 0.0
 ## Logical id of the place the item was sent to (bin id, slot id, "trading_station").
@@ -37,6 +39,7 @@ var _fx_tween: Tween
 func setup(id: int, def: ResourceDefinition, at: Vector2) -> void:
 	runtime_id = id
 	definition = def
+	sell_price = def.sell_price
 	name = "Item%d" % id
 	sim_position = at
 	_previous_sim_position = at
@@ -92,6 +95,8 @@ func set_selected(value: bool) -> void:
 
 
 func appear() -> void:
+	if not is_visible_in_tree():
+		return
 	scale = Vector2(0.3, 0.3)
 	_tween_scale(Vector2.ONE, 0.25)
 
@@ -113,6 +118,9 @@ func despawn() -> void:
 	_selected = false
 	if _scale_tween != null:
 		_scale_tween.kill()
+	if not is_visible_in_tree():
+		queue_free()
+		return
 	var tween := create_tween()
 	tween.tween_property(self, "scale", Vector2.ZERO, 0.12)
 	tween.tween_callback(queue_free)

@@ -46,6 +46,8 @@ func accept_tap(screen_position: Vector2, now_ms: int) -> bool:
 
 ## Handles a tap at a factory-local position. Public so tests can drive input.
 func handle_tap(at: Vector2) -> void:
+	if not _factory.visible:
+		return  # hidden floor; its input processing is off as well
 	_factory.field_tapped.emit()
 	var item := _factory.pick_item(at)
 	if item != null:
@@ -62,6 +64,10 @@ func handle_tap(at: Vector2) -> void:
 	if slot != null:
 		_factory.build_slot_tapped.emit(slot.slot_id)
 		return
+	_select(null)
+
+
+func clear_selection() -> void:
 	_select(null)
 
 

@@ -4,10 +4,11 @@
 
 [resource]
 script = ExtResource("1")
-id = &"smith_ingots"
-display_name = "ORDER_SMITH"
-description = "ORDER_SMITH_DESC"
-short_label = "ORDER_SMITH_SHORT"
-resource_id = &"iron_ingot"
-amount = 5
-reward = 30
+id = &"build_sorter"
+display_name = "ORDER_SORTER"
+description = "ORDER_SORTER_DESC"
+short_label = "ORDER_SORTER_SHORT"
+goal = "build_machine"
+target_id = &"sorter"
+amount = 1
+reward = 50

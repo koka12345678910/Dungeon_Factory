@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="OrderDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/economy/order_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"smith_ingots"
+display_name = "ORDER_SMITH"
+description = "ORDER_SMITH_DESC"
+short_label = "ORDER_SMITH_SHORT"
+goal = "sell_resource"
+target_id = &"iron_ingot"
+amount = 5
+reward = 30

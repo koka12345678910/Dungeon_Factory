@@ -8,6 +8,10 @@ extends Node
 ## --lang=en|ru.
 
 signal progress_changed
+## Ingots are sold or sent to the forge from now on.
+signal routing_changed
+## The player has just bought this floor (not emitted when loading).
+signal floor_opened(floor_id: StringName)
 
 @export var save_path := "user://savegame.json"
 @export var autosave_enabled := true
@@ -19,12 +23,15 @@ signal progress_changed
 ## Balance profile name to force (tests); empty = balance.tres / command line.
 @export var balance_profile := ""
 @export var settings_path := GameSettings.DEFAULT_PATH
+## Turn off to drive the simulation manually with step() (tests, tools).
+@export var simulation_running := true
 ## Language to force for this run (tests, screenshots); empty = player setting or system.
 @export var language_override := ""
 
 var data: GameData
 var economy: EconomyManager
 var orders: OrderManager
+var combo: ComboTracker
 var save_manager: SaveManager
 var analytics: PlaytestAnalytics
 var settings: GameSettings
@@ -33,13 +40,17 @@ var upgrades_owned: Array[StringName] = []
 var tutorial_done := false
 ## True when this run started without a usable save.
 var new_game := true
+## Swords made in this run (analytics).
+var swords_produced := 0
 
 var _autosave_timer := 0.0
 var _dirty := false
 var _first_selection_logged := false
 var _first_sort_logged := false
 
+## The first floor (mining workshop). Other floors: `floors`.
 @onready var factory: FactoryController = $Factory
+@onready var floors: FloorManager = $Floors
 @onready var hud: HUD = $HUD
 @onready var sfx_player: SfxPlayer = $Sfx
 
@@ -61,31 +72,53 @@ func _ready() -> void:
 	sfx_player.enabled = settings.sound_enabled
 	data = GameData.load_from_disk(balance_profile)
 	economy = EconomyManager.new(data.balance.get_starting_gold(), data.balance.income_window)
-	orders = OrderManager.new(data.first_order(), economy)
+	orders = OrderManager.new(data.order_sequence(), economy, _is_goal_reached)
+	combo = ComboTracker.new(economy, data.balance.combo_rewards, data.balance.is_combo_enabled())
 	save_manager = SaveManager.new(save_path)
 	analytics = PlaytestAnalytics.new(analytics_path, analytics_enabled)
-	analytics.set_context(func() -> Dictionary: return {"gold": economy.gold})
+	analytics.set_context(func() -> Dictionary: return {"gold": economy.gold, "floor": String(floors.shown_id)})
 	analytics.build_version = str(ProjectSettings.get_setting("application/config/version", ""))
 
-	factory.setup(data, economy)
-	factory.item_sold.connect(_on_item_sold)
-	factory.item_sorted.connect(_on_item_sorted)
-	factory.item_selected.connect(_on_item_selected)
-	factory.sort_failed.connect(_on_sort_failed)
-	factory.sfx.connect(sfx_player.play)
-	factory.item_missed.connect(_on_item_missed)
-	factory.tutorial_finished.connect(_on_tutorial_finished)
+	floors.floor_added.connect(_connect_floor)
+	floors.setup(data, economy, factory)
 	orders.completed.connect(_on_order_completed)
+	orders.all_completed.connect(_on_all_orders_completed)
+	combo.milestone.connect(_on_combo_milestone)
 	economy.gold_changed.connect(_on_gold_changed)
 
 	load_game()
 	if tutorial_enabled and not tutorial_done and data.balance.tutorial_resource != &"":
 		factory.start_tutorial(data.balance.tutorial_resource, data.balance.tutorial_hold_distance)
 	analytics.start_session(_session_params({"reason": "launch"}))
-	hud.play_area_changed.connect(factory.fit_to_area)
+	floors.shown_changed.connect(_on_floor_shown)  # after loading: restoring a floor is not an event
+	hud.play_area_changed.connect(floors.fit_to_area)
 	hud.sfx.connect(sfx_player.play)
 	hud.build_menu_opened.connect(_on_build_menu_opened)
 	hud.setup(self)
+	# Goals that an older save already meets (e.g. the sorter is built) are paid now, once.
+	orders.refresh()
+
+
+func _physics_process(delta: float) -> void:
+	if simulation_running and data != null:
+		step(delta)
+
+
+## One fixed step of the whole game: every open floor, shown or not.
+func step(delta: float) -> void:
+	economy.tick(delta)
+	floors.step(delta)
+
+
+func _connect_floor(floor: FactoryController) -> void:
+	floor.item_sold.connect(_on_item_sold)
+	floor.item_produced.connect(_on_item_produced)
+	floor.item_sorted.connect(_on_item_sorted)
+	floor.item_selected.connect(_on_item_selected)
+	floor.sort_failed.connect(_on_sort_failed)
+	floor.item_missed.connect(_on_item_missed.bind(floor))
+	floor.tutorial_finished.connect(_on_tutorial_finished)
+	floor.sfx.connect(sfx_player.play)
 
 
 func _process(delta: float) -> void:
@@ -159,7 +192,7 @@ func export_playtest_log() -> int:
 
 func can_build(machine_id: StringName) -> bool:
 	var def: MachineDefinition = data.machines.get(machine_id)
-	return def != null and factory.find_free_slot_for(machine_id) != null and economy.can_afford(def.cost)
+	return def != null and floors.floor_with_slot_for(machine_id) != null and economy.can_afford(def.cost)
 
 
 ## Atomic purchase: placement is validated before paying, and if placing still fails after
@@ -168,17 +201,23 @@ func try_build(machine_id: StringName) -> bool:
 	var def: MachineDefinition = data.machines.get(machine_id)
 	if def == null:
 		return false
-	var slot := factory.find_free_slot_for(machine_id)
-	if slot == null or not factory.can_place_machine(machine_id, slot.slot_id):
+	var floor := floors.floor_with_slot_for(machine_id)
+	if floor == null:
+		return false
+	var slot := floor.find_free_slot_for(machine_id)
+	if not floor.can_place_machine(machine_id, slot.slot_id):
 		return false
 	if not economy.try_spend(def.cost):
 		return false
-	if not factory.place_machine(machine_id, slot.slot_id, true):
+	if not floor.place_machine(machine_id, slot.slot_id, true):
 		economy.add(def.cost, false)
 		push_warning("GameController: placing '%s' failed, %d gold refunded." % [machine_id, def.cost])
 		return false
 	analytics.log_event(StringName("%s_built" % machine_id), {"cost": def.cost})
+	if machine_id == &"forge":
+		set_routing_mode(ResourceTransfer.Mode.SUPPLY, "auto")
 	_progress_made()
+	orders.refresh()
 	return true
 
 
@@ -188,7 +227,8 @@ func has_upgrade(upgrade_id: StringName) -> bool:
 
 func is_upgrade_unlocked(upgrade_id: StringName) -> bool:
 	var def: UpgradeDefinition = data.upgrades.get(upgrade_id)
-	return def != null and (def.required_machine == &"" or factory.has_machine(def.required_machine))
+	return def != null and (def.required_machine == &"" or floors.has_machine(def.required_machine)) \
+			and (def.required_upgrade == &"" or has_upgrade(def.required_upgrade))
 
 
 func try_buy_upgrade(upgrade_id: StringName) -> bool:
@@ -202,38 +242,97 @@ func try_buy_upgrade(upgrade_id: StringName) -> bool:
 	sfx_player.play(&"upgrade")
 	if def.effect == &"mine_interval":
 		analytics.log_event(&"mine_upgraded", {"upgrade": String(def.id), "cost": def.cost, "mine_interval": factory.mine.interval})
+	else:
+		analytics.log_event(&"machine_upgraded", {"upgrade": String(def.id), "cost": def.cost})
 	_progress_made()
+	orders.refresh()
 	return true
 
 
+## Used when loading a save.
+func restore_upgrade(upgrade_id: StringName) -> void:
+	var def: UpgradeDefinition = data.upgrades.get(upgrade_id)
+	if def != null and not has_upgrade(def.id):
+		upgrades_owned.append(def.id)
+		_apply_upgrade(def)
+
+
+## Speed effects keep the best value, bonus and price effects the last level bought.
 func _apply_upgrade(def: UpgradeDefinition) -> void:
 	match def.effect:
 		&"mine_interval":
-			factory.mine.interval = def.value
+			factory.mine.interval = minf(factory.mine.interval, def.value)
+		&"machine_duration":
+			var machine := floors.get_machine(def.target_machine) as ProcessingMachine
+			if machine != null:
+				machine.duration = minf(machine.duration, def.value)
+		&"bonus_output", &"product_price":
+			var machine := floors.get_machine(def.target_machine) as ProcessingMachine
+			if machine != null and def.effect == &"bonus_output":
+				machine.set_bonus_every(int(def.value))
+			elif machine != null:
+				machine.product_price = int(def.value)
 		_:
 			push_warning("Unknown upgrade effect '%s'" % def.effect)
+
+
+# --- Floors and ingot routing ----------------------------------------------------------------
+
+## Requirements met (the price is a separate question).
+func is_floor_unlocked(floor_id: StringName) -> bool:
+	var def: FloorDefinition = data.floors.get(floor_id)
+	return def != null and (def.required_machine == &"" or floors.has_machine(def.required_machine)) \
+			and (def.required_upgrade == &"" or has_upgrade(def.required_upgrade))
+
+
+func can_open_floor(floor_id: StringName) -> bool:
+	return not floors.is_open(floor_id) and is_floor_unlocked(floor_id) and economy.can_afford(data.floors[floor_id].cost)
+
+
+## Pays for a floor, opens it and shows it. Refunds if the floor cannot be created.
+func try_open_floor(floor_id: StringName) -> bool:
+	if not can_open_floor(floor_id):
+		return false
+	var cost: int = data.floors[floor_id].cost
+	if not economy.try_spend(cost):
+		return false
+	if not floors.open(floor_id):
+		economy.add(cost, false)
+		push_warning("GameController: opening floor '%s' failed, %d gold refunded." % [floor_id, cost])
+		return false
+	sfx_player.play(&"build")
+	analytics.log_event(&"floor_unlocked", {"opened": String(floor_id), "cost": cost})
+	floors.show_floor(floor_id)
+	_progress_made()
+	orders.refresh()
+	floor_opened.emit(floor_id)
+	return true
+
+
+func set_routing_mode(mode: ResourceTransfer.Mode, source := "player") -> void:
+	if floors.transfer.mode == mode:
+		return
+	floors.transfer.mode = mode
+	analytics.log_event(&"routing_mode_changed", {"mode": floors.transfer.mode_name(), "source": source, "stored": floors.transfer.stored})
+	_dirty = true
+	routing_changed.emit()
+
+
+func _is_goal_reached(goal: StringName, target_id: StringName) -> bool:
+	match goal:
+		OrderDefinition.BUILD:
+			return floors.has_machine(target_id)
+		OrderDefinition.UPGRADE:
+			return has_upgrade(target_id)
+		OrderDefinition.UNLOCK_FLOOR:
+			return floors.is_open(target_id)
+	return false
 
 
 # --- Save / load --------------------------------------------------------------------------
 
 func build_save_state() -> Dictionary:
-	var machines: Array = []
-	for slot: BuildSlot in factory.slots.values():
-		if not slot.is_empty():
-			machines.append({"machine": String(slot.machine.definition.id), "slot": String(slot.slot_id)})
-	var upgrades: Array = []
-	for id in upgrades_owned:
-		upgrades.append(String(id))
-	var order := {}
-	if orders.definition != null:
-		order = {"id": String(orders.definition.id), "progress": orders.progress, "rewarded": orders.rewarded}
-	return {
-		"gold": economy.gold,
-		"machines": machines,
-		"upgrades": upgrades,
-		"order": order,
-		"tutorial_done": tutorial_done,
-	}
+	return GameState.build(self)
 
 
 func save_game() -> void:
@@ -246,19 +345,7 @@ func load_game() -> void:
 	if state.is_empty():
 		return
 	new_game = false
-	economy.set_gold(int(state.get("gold", data.balance.get_starting_gold())))
-	for entry: Variant in state.get("machines", []):
-		if entry is Dictionary:
-			factory.place_machine(StringName(entry.get("machine", "")), StringName(entry.get("slot", "")), false)
-	for id: Variant in state.get("upgrades", []):
-		var def: UpgradeDefinition = data.upgrades.get(StringName(str(id)))
-		if def != null and not has_upgrade(def.id):
-			upgrades_owned.append(def.id)
-			_apply_upgrade(def)
-	var order: Dictionary = state.get("order", {})
-	if orders.definition != null and order.get("id", "") == String(orders.definition.id):
-		orders.restore(int(order.get("progress", 0)), bool(order.get("rewarded", false)))
-	tutorial_done = bool(state.get("tutorial_done", false))
+	GameState.apply(self, state)
 	_dirty = false
 
 
@@ -276,6 +363,13 @@ func _on_item_sold(resource_id: StringName, _price: int) -> void:
 	orders.record_sale(resource_id)
 
 
+func _on_item_produced(resource_id: StringName) -> void:
+	orders.record_produced(resource_id)
+	if resource_id == &"iron_sword":
+		swords_produced += 1
+		analytics.log_event(&"sword_produced", {"swords_total": swords_produced})
+
+
 func _on_item_selected(resource_id: StringName) -> void:
 	if not _first_selection_logged:
 		_first_selection_logged = true
@@ -285,21 +379,26 @@ func _on_item_selected(resource_id: StringName) -> void:
 func _on_item_sorted(resource_id: StringName, manual: bool) -> void:
 	if not manual:
 		return
+	combo.record_success()
+	orders.record_manual_sort()
 	if not _first_sort_logged:
 		_first_sort_logged = true
 		analytics.log_event(&"first_sort_completed", {"resource": String(resource_id), "tutorial": not tutorial_done})
-	analytics.log_event(&"sort_success", {"resource": String(resource_id), "manual_sorted": factory.stats.manual_sorted})
+	analytics.log_event(&"sort_success", {"resource": String(resource_id), "manual_sorted": _total(&"manual_sorted")})
 	if not tutorial_done:
 		tutorial_done = true
 		_dirty = true
 
 
 func _on_sort_failed(resource_id: StringName, bin_id: StringName) -> void:
+	combo.break_series()
 	analytics.log_event(&"sort_failed", {"resource": String(resource_id), "bin": String(bin_id)})
 
 
-func _on_item_missed(resource_id: StringName) -> void:
-	analytics.log_event(&"resource_missed", {"resource": String(resource_id), "missed_total": factory.stats.sold_unsorted})
+func _on_item_missed(resource_id: StringName, floor: FactoryController) -> void:
+	if floor.floor_id == floors.shown_id:
+		combo.break_series()
+	analytics.log_event(&"resource_missed", {"resource": String(resource_id), "missed_total": floor.stats.sold_unsorted, "on_floor": String(floor.floor_id)})
 
 
 func _on_tutorial_finished(by_player: bool) -> void:
@@ -311,10 +410,23 @@ func _on_build_menu_opened(source: String) -> void:
 	analytics.log_event(&"build_menu_opened", {"source": source})
 
 
-func _on_order_completed(reward: int) -> void:
+func _on_order_completed(order: OrderDefinition) -> void:
 	sfx_player.play(&"order_complete")
-	analytics.log_event(&"order_completed", {"order": String(orders.definition.id), "reward": reward})
+	analytics.log_event(&"order_completed", {"order": String(order.id), "reward": order.reward})
 	_progress_made()
+
+
+func _on_all_orders_completed() -> void:
+	analytics.log_event(&"all_orders_completed", {"orders": orders.completed_ids().size()})
+
+
+func _on_combo_milestone(count: int, reward: int) -> void:
+	analytics.log_event(&"combo_milestone", {"combo": count, "reward": reward})
+
+
+func _on_floor_shown(floor_id: StringName) -> void:
+	analytics.log_event(&"floor_changed", {"to": String(floor_id)})
+	_dirty = true
 
 
 func _on_gold_changed(_gold: int, _change: int) -> void:
@@ -329,9 +441,10 @@ func _progress_made() -> void:
 
 func _session_params(extra: Dictionary) -> Dictionary:
 	var machines: Array = []
-	for slot: BuildSlot in factory.slots.values():
-		if not slot.is_empty():
-			machines.append(String(slot.machine.definition.id))
+	for floor in floors.all():
+		for slot: BuildSlot in floor.slots.values():
+			if not slot.is_empty():
+				machines.append(String(slot.machine.definition.id))
 	var params := {
 		"language": TranslationServer.get_locale(),
 		"debug_build": OS.is_debug_build(),
@@ -342,12 +455,24 @@ func _session_params(extra: Dictionary) -> Dictionary:
 		"machines": machines,
 		"upgrades": upgrades_owned.map(func(id: StringName) -> String: return String(id)),
 		"mine_interval": factory.mine.interval,
-		"manual_sorted": factory.stats.manual_sorted,
-		"auto_sorted": factory.stats.auto_sorted,
-		"sold": factory.stats.sold,
+		"floors": floors.open_ids().map(func(id: StringName) -> String: return String(id)),
+		"orders_done": orders.completed_ids().size(),
+		"routing": floors.transfer.mode_name(),
+		"manual_sorted": _total(&"manual_sorted"),
+		"manual_sorts_game": orders.manual_sorts,
+		"auto_sorted": _total(&"auto_sorted"),
+		"sold": _total(&"sold"),
 	}
 	params.merge(extra, true)
 	return params
+
+
+## A counter summed over all floors.
+func _total(stat: StringName) -> int:
+	var sum := 0
+	for floor in floors.all():
+		sum += floor.stats[String(stat)]
+	return sum
 
 
 ## The two-tap input relies on these values (one handled event per finger, see SortingInput).

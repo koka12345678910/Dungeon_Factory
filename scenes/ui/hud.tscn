@@ -1,6 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/hud.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/ui/menu_sheet.gd" id="2"]
 
 [node name="HUD" type="CanvasLayer"]
 script = ExtResource("1")
@@ -94,6 +95,32 @@ text = ""
 horizontal_alignment = 1
 vertical_alignment = 1
 
+[node name="FloorNav" type="HBoxContainer" parent="SafeArea"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+offset_left = 14.0
+offset_top = 140.0
+offset_right = 154.0
+offset_bottom = 202.0
+mouse_filter = 2
+theme_override_constants/separation = 6
+
+[node name="ComboLabel" type="Label" parent="SafeArea"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -154.0
+offset_top = 140.0
+offset_right = -16.0
+offset_bottom = 202.0
+grow_horizontal = 0
+theme_type_variation = &"GoldSmallLabel"
+horizontal_alignment = 2
+vertical_alignment = 1
+
 [node name="BottomBar" type="PanelContainer" parent="SafeArea"]
 unique_name_in_owner = true
 layout_mode = 1
@@ -155,30 +182,40 @@ offset_left = 12.0
 offset_right = -12.0
 grow_horizontal = 2
 grow_vertical = 0
+script = ExtResource("2")
 
 [node name="SheetBox" type="VBoxContainer" parent="SafeArea/Sheet"]
+unique_name_in_owner = true
 layout_mode = 2
 theme_override_constants/separation = 10
 
-[node name="Header" type="HBoxContainer" parent="SafeArea/Sheet/SheetBox"]
+[node name="SheetHeader" type="HBoxContainer" parent="SafeArea/Sheet/SheetBox"]
+unique_name_in_owner = true
 layout_mode = 2
 
-[node name="SheetTitle" type="Label" parent="SafeArea/Sheet/SheetBox/Header"]
+[node name="SheetTitle" type="Label" parent="SafeArea/Sheet/SheetBox/SheetHeader"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 theme_type_variation = &"TitleLabel"
 text = "TITLE_BUILD"
 
-[node name="CloseButton" type="Button" parent="SafeArea/Sheet/SheetBox/Header"]
+[node name="CloseButton" type="Button" parent="SafeArea/Sheet/SheetBox/SheetHeader"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(120, 60)
 layout_mode = 2
 text = "BTN_CLOSE"
 
-[node name="Cards" type="VBoxContainer" parent="SafeArea/Sheet/SheetBox"]
+[node name="CardScroll" type="ScrollContainer" parent="SafeArea/Sheet/SheetBox"]
 unique_name_in_owner = true
 layout_mode = 2
+horizontal_scroll_mode = 0
+
+[node name="Cards" type="VBoxContainer" parent="SafeArea/Sheet/SheetBox/CardScroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 1
 theme_override_constants/separation = 10
 
 [node name="Toast" type="PanelContainer" parent="SafeArea"]

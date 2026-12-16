@@ -1,0 +1,100 @@
+{
+	"floors": {
+		"open": [
+			"mining",
+			"blacksmith"
+		],
+		"shown": "blacksmith"
+	},
+	"gold": 777,
+	"machines": [
+		{
+			"floor": "mining",
+			"machine": "smelter",
+			"slot": "smelter_slot",
+			"state": {
+				"progress": 1.18333333333333,
+				"waiting": {
+					"iron_ore": 1
+				},
+				"working": true
+			}
+		},
+		{
+			"floor": "mining",
+			"machine": "sorter",
+			"slot": "sorter_slot"
+		},
+		{
+			"floor": "blacksmith",
+			"machine": "sawmill",
+			"slot": "sawmill_slot",
+			"state": {
+				"progress": 0.45,
+				"waiting": {},
+				"working": true
+			}
+		},
+		{
+			"floor": "blacksmith",
+			"machine": "forge",
+			"slot": "forge_slot",
+			"state": {
+				"progress": 1.0,
+				"waiting": {
+					"iron_ingot": 0,
+					"wood_plank": 3
+				},
+				"working": true
+			}
+		},
+		{
+			"floor": "blacksmith",
+			"machine": "feeder",
+			"slot": "feeder_slot"
+		}
+	],
+	"orders": {
+		"completed": [
+			"smith_ingots",
+			"hand_sorting",
+			"build_sorter",
+			"buy_mine_2",
+			"sell_crystals",
+			"open_blacksmith",
+			"build_sawmill",
+			"build_forge",
+			"first_swords",
+			"build_feeder"
+		],
+		"current": "sword_batch",
+		"progress": 0
+	},
+	"transfer": {
+		"mode": "supply_forge",
+		"stored": 0
+	},
+	"transit": {
+		"blacksmith": {
+			"belt": [
+				[
+					"wood_plank",
+					161.4
+				]
+			],
+			"supply": [
+				"wood_plank"
+			]
+		}
+	},
+	"tutorial_done": false,
+	"upgrades": [
+		"mine_speed",
+		"mine_speed_3",
+		"smelter_2",
+		"smelter_3",
+		"sawmill_2",
+		"forge_2"
+	],
+	"version": 2
+}

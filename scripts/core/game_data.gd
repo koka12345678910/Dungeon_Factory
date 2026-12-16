@@ -4,6 +4,9 @@ extends RefCounted
 
 const RESOURCES_DIR := "res://data/resources/"
 const MACHINES_DIR := "res://data/machines/"
+const UPGRADES_DIR := "res://data/upgrades/"
+const ORDERS_DIR := "res://data/orders/"
+const FLOORS_DIR := "res://data/floors/"
 const BALANCE_DIR := "res://data/balance/"
 const PROFILES_DIR := "res://data/balance/profiles/"
 const PROFILE_ARG := "--balance="
@@ -12,6 +15,7 @@ var resources: Dictionary[StringName, ResourceDefinition] = {}
 var machines: Dictionary[StringName, MachineDefinition] = {}
 var upgrades: Dictionary[StringName, UpgradeDefinition] = {}
 var orders: Dictionary[StringName, OrderDefinition] = {}
+var floors: Dictionary[StringName, FloorDefinition] = {}
 var balance: BalanceConfig
 
 
@@ -25,16 +29,21 @@ static func load_from_disk(profile_name := "") -> GameData:
 	for res in _load_all(MACHINES_DIR):
 		if res is MachineDefinition:
 			data.machines[res.id] = res
+	for res in _load_all(UPGRADES_DIR):
+		if res is UpgradeDefinition:
+			data.upgrades[res.id] = res
+	for res in _load_all(ORDERS_DIR):
+		if res is OrderDefinition:
+			data.orders[res.id] = res
+	for res in _load_all(FLOORS_DIR):
+		if res is FloorDefinition:
+			data.floors[res.id] = res
 	for res in _load_all(BALANCE_DIR):
 		if res is BalanceConfig:
 			if data.balance != null:
 				push_warning("GameData: more than one BalanceConfig in %s; keep one, use profiles/ for variants." % BALANCE_DIR)
 				continue
 			data.balance = (res as BalanceConfig).duplicate()
-		elif res is UpgradeDefinition:
-			data.upgrades[res.id] = res
-		elif res is OrderDefinition:
-			data.orders[res.id] = res
 	if data.balance == null:
 		push_error("GameData: no BalanceConfig found in %s, using defaults." % BALANCE_DIR)
 		data.balance = BalanceConfig.new()
@@ -42,7 +51,7 @@ static func load_from_disk(profile_name := "") -> GameData:
 		profile_name = _profile_from_command_line()
 	if profile_name != "":
 		data.balance.profile = load_profile(profile_name)
-	data._apply_profile_costs()
+	data._apply_profile()
 	return data
 
 
@@ -58,20 +67,68 @@ func profile_id() -> StringName:
 	return balance.profile.id if balance.profile != null else &"base"
 
 
-## Machines sorted by price (cheapest first), for the Build menu.
-func machines_by_cost() -> Array[MachineDefinition]:
+## Machines of one floor sorted by price (cheapest first), for the Build menu.
+func machines_of_floor(floor_id: StringName) -> Array[MachineDefinition]:
 	var list: Array[MachineDefinition] = []
-	list.assign(machines.values())
+	var def: FloorDefinition = floors.get(floor_id)
+	if def != null:
+		for id in def.machine_ids:
+			if machines.has(id):
+				list.append(machines[id])
 	list.sort_custom(func(a: MachineDefinition, b: MachineDefinition) -> bool: return a.cost < b.cost)
 	return list
 
 
-func first_order() -> OrderDefinition:
-	return orders.get(balance.first_order_id)
+func upgrades_by_cost() -> Array[UpgradeDefinition]:
+	var list: Array[UpgradeDefinition] = []
+	list.assign(upgrades.values())
+	list.sort_custom(func(a: UpgradeDefinition, b: UpgradeDefinition) -> bool: return a.cost < b.cost)
+	return list
 
 
-## Copies (never edits the cached .tres) of every definition whose cost the profile overrides.
-func _apply_profile_costs() -> void:
+func floors_in_order() -> Array[FloorDefinition]:
+	var list: Array[FloorDefinition] = []
+	list.assign(floors.values())
+	list.sort_custom(func(a: FloorDefinition, b: FloorDefinition) -> bool: return a.index < b.index)
+	return list
+
+
+func floor_of_machine(machine_id: StringName) -> StringName:
+	for id in floors:
+		if floors[id].machine_ids.has(machine_id):
+			return id
+	return &""
+
+
+## The machine whose recipe makes this resource, or null.
+func machine_producing(resource_id: StringName) -> MachineDefinition:
+	for def: MachineDefinition in machines.values():
+		if def.recipe != null and def.recipe.outputs.has(resource_id):
+			return def
+	return null
+
+
+## The active order sequence; unknown ids are skipped with a warning.
+func order_sequence() -> Array[OrderDefinition]:
+	var list: Array[OrderDefinition] = []
+	for id in balance.get_order_sequence():
+		if orders.has(id):
+			list.append(orders[id])
+		else:
+			push_warning("GameData: unknown order '%s' in the sequence." % id)
+	return list
+
+
+## Applies the profile to copies of the definitions, never to the cached .tres files.
+func _apply_profile() -> void:
+	if balance.profile != null:
+		for upgrade in balance.profile.upgrades:
+			upgrades[upgrade.id] = upgrade
+		for id in balance.profile.prices:
+			if resources.has(id):
+				var copy := resources[id].duplicate() as ResourceDefinition
+				copy.sell_price = balance.profile.prices[id]
+				resources[id] = copy
 	for id in machines:
 		var cost := balance.cost_of(id, machines[id].cost)
 		if cost != machines[id].cost:
@@ -84,6 +141,12 @@ func _apply_profile_costs() -> void:
 			var copy := upgrades[id].duplicate() as UpgradeDefinition
 			copy.cost = cost
 			upgrades[id] = copy
+	for id in floors:
+		var cost := balance.cost_of(id, floors[id].cost)
+		if cost != floors[id].cost:
+			var copy := floors[id].duplicate() as FloorDefinition
+			copy.cost = cost
+			floors[id] = copy
 
 
 static func _profile_from_command_line() -> String:

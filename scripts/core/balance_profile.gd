@@ -8,5 +8,13 @@ extends Resource
 @export_multiline var notes := ""
 ## Replaces BalanceConfig.starting_gold when >= 0.
 @export var starting_gold := -1
-## Machine or upgrade id -> cost.
+## Machine, upgrade or floor id -> cost. Wins over the cost inside `upgrades`.
 @export var costs: Dictionary[StringName, int] = {}
+## Resource id -> sell price.
+@export var prices: Dictionary[StringName, int] = {}
+## Upgrades that replace the base ones with the same id (other effect, text or value).
+@export var upgrades: Array[UpgradeDefinition] = []
+## Replaces BalanceConfig.order_sequence when not empty.
+@export var orders: Array[StringName] = []
+## false switches the sorting combo off.
+@export var combo_enabled := true

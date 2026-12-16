@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="OrderDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/economy/order_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"open_blacksmith"
+display_name = "ORDER_FLOOR"
+description = "ORDER_FLOOR_DESC"
+short_label = "ORDER_FLOOR_SHORT"
+goal = "unlock_floor"
+target_id = &"blacksmith"
+amount = 1
+reward = 75

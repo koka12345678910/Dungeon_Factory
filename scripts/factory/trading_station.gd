@@ -15,6 +15,8 @@ func intake_position() -> Vector2:
 
 
 func play_sale() -> void:
+	if not is_visible_in_tree():
+		return
 	if _tween != null and _tween.is_running():
 		return
 	scale = Vector2(1.06, 0.94)

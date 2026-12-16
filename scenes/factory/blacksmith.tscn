@@ -1,0 +1,83 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/factory/factory_controller.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/factory/conveyor_controller.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/factory/resource_lift.gd" id="3"]
+[ext_resource type="Script" path="res://scripts/factory/storage_bin.gd" id="4"]
+[ext_resource type="Script" path="res://scripts/factory/build_slot.gd" id="5"]
+[ext_resource type="Script" path="res://scripts/factory/trading_station.gd" id="6"]
+[ext_resource type="Script" path="res://scripts/factory/fx_layer.gd" id="7"]
+[ext_resource type="Script" path="res://scripts/factory/sorting_input.gd" id="8"]
+
+[node name="Blacksmith" type="Node2D"]
+script = ExtResource("1")
+belt_holds_items = true
+
+[node name="Floor" type="Sprite2D" parent="."]
+modulate = Color(0.95, 0.8, 0.74, 1)
+texture_repeat = 2
+position = Vector2(-1536, -1536)
+centered = false
+region_enabled = true
+region_rect = Rect2(0, 0, 3648, 3840)
+
+[node name="Conveyor" type="Node2D" parent="."]
+script = ExtResource("2")
+points = PackedVector2Array(288, 172, 288, 580)
+
+[node name="Lift" type="Node2D" parent="."]
+position = Vector2(288, 92)
+script = ExtResource("3")
+display_size = Vector2(170, 160)
+
+[node name="BinWood" type="Node2D" parent="."]
+position = Vector2(96, 360)
+script = ExtResource("4")
+bin_id = &"bin_wood"
+accepts = Array[StringName]([&"wood_plank"])
+texture_path = "res://assets/storage/bin_wood.png"
+color = Color(0.55, 0.38, 0.22, 1)
+output_slot_id = &"forge_slot"
+feed_belt = false
+
+[node name="BinIngot" type="Node2D" parent="."]
+position = Vector2(480, 312)
+script = ExtResource("4")
+bin_id = &"bin_ingot"
+accepts = Array[StringName]([&"iron_ingot"])
+texture_path = "res://assets/storage/bin_ingot.png"
+color = Color(0.45, 0.48, 0.58, 1)
+output_slot_id = &"forge_slot"
+
+[node name="SawmillSlot" type="Node2D" parent="."]
+position = Vector2(96, 130)
+script = ExtResource("5")
+slot_id = &"sawmill_slot"
+machine_id = &"sawmill"
+display_size = Vector2(160, 170)
+
+[node name="ForgeSlot" type="Node2D" parent="."]
+position = Vector2(480, 548)
+script = ExtResource("5")
+slot_id = &"forge_slot"
+machine_id = &"forge"
+display_size = Vector2(160, 170)
+
+[node name="FeederSlot" type="Node2D" parent="."]
+position = Vector2(288, 420)
+script = ExtResource("5")
+slot_id = &"feeder_slot"
+machine_id = &"feeder"
+display_size = Vector2(190, 160)
+
+[node name="TradingStation" type="Node2D" parent="."]
+position = Vector2(288, 706)
+script = ExtResource("6")
+
+[node name="Items" type="Node2D" parent="."]
+
+[node name="Fx" type="Node2D" parent="."]
+script = ExtResource("7")
+
+[node name="SortingInput" type="Node" parent="."]
+script = ExtResource("8")

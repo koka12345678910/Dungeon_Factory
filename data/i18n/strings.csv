@@ -9,7 +9,6 @@ TITLE_SETTINGS,Settings,Настройки
 BTN_CLOSE,Close,Закрыть
 BTN_BUILT,Built,Готово
 BTN_OWNED,Owned,Куплено
-BTN_LOCKED,Locked,Закрыто
 BTN_RESET,Reset,Сброс
 BTN_SURE,Sure?,Точно?
 BTN_ON,On,Вкл
@@ -20,6 +19,9 @@ GOLD_PRICE,%d gold,%d зол.
 INCOME,+%.1f/s,+%.1f/с
 HINT_BUILD,Build: %s,Постройте: %s
 HINT_UPGRADE,Upgrade: %s,Улучшите: %s
+HINT_GOAL,Goal: %s · %d gold,Цель: %s · %d зол.
+HINT_ROUTING,Build menu: send ingots to the Forge,«Стройка»: направьте слитки в кузницу
+POPUP_BONUS,+1 ingot,+1 слиток
 POPUP_BUILT,Built!,Построено!
 ORDER_DONE_SHORT,Order done!,Заказ готов!
 ORDER_DONE,Done!,Выполнен!
@@ -50,11 +52,78 @@ MACHINE_SMELTER,Smelter,Плавильня
 MACHINE_SMELTER_DESC,Iron Ore → Iron Ingot in 2 s. Ingots sell for 3× the ore price.,Руда → слиток за 2 с. Слиток втрое дороже руды.
 MACHINE_SORTER,Auto Sorter,Автосортировщик
 MACHINE_SORTER_DESC,Sorts every resource into its bin. Your factory runs on its own!,Сам раскладывает ресурсы. Фабрика работает без вас!
-UPGRADE_MINE_SPEED,Faster Mine,Быстрая шахта
-UPGRADE_MINE_SPEED_DESC,The mine produces every 1.2 s instead of 1.5 s.,Шахта выдаёт ресурс раз в 1.2 с вместо 1.5 с.
 ORDER_SMITH,Smith's Order,Заказ кузнеца
 ORDER_SMITH_DESC,Produce and sell 5 Iron Ingots.,Произведите и продайте 5 железных слитков.
 ORDER_SMITH_SHORT,Ingots,Слитки
 PLACEHOLDER_MINE,MINE,ШАХТА
 PLACEHOLDER_SELL,SELL,СБЫТ
-PLACEHOLDER_SORTER,SORTER,СОРТЕР
+BTN_OPEN,Open,Открыт
+HINT_OPEN,Open: %s,Откройте: %s
+ORDERS_ALL_DONE,All done!,Всё готово!
+ORDER_REWARD,Reward %d,Награда %d
+COMBO,Combo ×%d,Серия ×%d
+COMBO_BONUS,×%d  +%d,×%d  +%d
+ROUTING_TITLE,Iron Ingots,Железные слитки
+ROUTING_DESC,Forge buffer: %d/%d. The rest is sold.,Запас кузницы: %d/%d. Лишнее продаётся.
+ROUTING_SELL,Sell,Продавать
+ROUTING_SUPPLY,To Forge,В кузницу
+FLOOR_MINING,Mining Workshop,Горная мастерская
+FLOOR_BLACKSMITH,Blacksmith Workshop,Кузнечная мастерская
+FLOOR_BLACKSMITH_TIP,"The lift brings ingots, the Sawmill planks.
+Put both into their bins for the Forge:
+2 ingots + 1 plank = 1 sword.","Лифт привозит слитки, лесопилка — доски.
+Кладите их в контейнеры для кузницы:
+2 слитка + 1 доска = меч."
+FLOOR_BLACKSMITH_DESC,Second floor: forge swords from ingots and planks.,Второй этаж: мечи из слитков и досок.
+MACHINE_SAWMILL,Sawmill,Лесопилка
+MACHINE_SAWMILL_DESC,Makes 1 Wood Plank every 4 s.,Делает 1 доску за 4 с.
+MACHINE_FORGE,Forge,Кузница
+MACHINE_FORGE_DESC,2 Ingots + 1 Plank → Iron Sword in 4 s.,2 слитка + 1 доска → меч за 4 с.
+MACHINE_FEEDER,Auto Feeder,Податчик
+MACHINE_FEEDER_DESC,Sorts planks and ingots for the Forge.,Сам раскладывает доски и слитки.
+UPGRADE_MINE_2,Mine II,Шахта II
+UPGRADE_MINE_2_DESC,25% more resources: every 1.2 s instead of 1.5 s.,На 25% больше ресурсов: раз в 1.2 с вместо 1.5 с.
+UPGRADE_MINE_3,Mine III,Шахта III
+UPGRADE_MINE_3_DESC,20% more resources: every 1.0 s instead of 1.2 s.,На 20% больше ресурсов: раз в 1.0 с вместо 1.2 с.
+UPGRADE_SMELTER_2,Smelter II,Плавильня II
+UPGRADE_SMELTER_2_DESC,Smelts in 1.6 s instead of 2 s.,Плавит за 1.6 с вместо 2 с.
+UPGRADE_SMELTER_2_BONUS_DESC,Every 4th smelt gives 2 ingots: 25% more ingots from the same ore.,Каждая 4-я плавка даёт 2 слитка: +25% слитков из той же руды.
+UPGRADE_SMELTER_3_BONUS_DESC,Every 2nd smelt gives 2 ingots: 50% more instead of 25%.,Каждая 2-я плавка даёт 2 слитка: +50% вместо +25%.
+UPGRADE_SMELTER_3,Smelter III,Плавильня III
+UPGRADE_SMELTER_3_DESC,Smelts in 1.2 s instead of 1.6 s.,Плавит за 1.2 с вместо 1.6 с.
+UPGRADE_SAWMILL_2,Sawmill II,Лесопилка II
+UPGRADE_SAWMILL_2_DESC,A plank every 3 s instead of 4 s. Spare planks are sold.,Доска раз в 3 с вместо 4 с. Лишние доски продаются.
+UPGRADE_FORGE_2,Forge II,Кузница II
+UPGRADE_FORGE_2_PRICE_DESC,New swords sell for 60 gold instead of 50.,Новые мечи продаются за 60 золота вместо 50.
+UPGRADE_FORGE_2_DESC,A sword in 3 s instead of 4 s.,Меч за 3 с вместо 4 с.
+ORDER_SORTING,Steady Hands,Ловкие руки
+ORDER_SORTING_DESC,Sort 15 resources by hand.,Рассортируйте 15 ресурсов вручную.
+ORDER_SORTING_SHORT,Sorted,Вручную
+ORDER_SORTER,Hands Free,Руки свободны
+ORDER_SORTER_DESC,Build the Auto Sorter.,Постройте автосортировщик.
+ORDER_SORTER_SHORT,Auto Sorter,Автосортировщик
+ORDER_MINE,Dig Faster,Копать быстрее
+ORDER_MINE_DESC,Buy the Mine II upgrade.,Купите улучшение «Шахта II».
+ORDER_MINE_SHORT,Mine II,Шахта II
+ORDER_CRYSTALS,Crystal Buyer,Скупщик кристаллов
+ORDER_CRYSTALS_DESC,Sell 20 Magic Crystals.,Продайте 20 кристаллов.
+ORDER_CRYSTALS_SHORT,Crystals,Кристаллы
+ORDER_FLOOR,Going Down,Вниз
+ORDER_FLOOR_DESC,Open the Blacksmith Workshop.,Откройте кузнечную мастерскую.
+ORDER_FLOOR_SHORT,Open floor 2,Открыть этаж 2
+ORDER_SAWMILL,Sawdust,Опилки
+ORDER_SAWMILL_DESC,Build the Sawmill.,Постройте лесопилку.
+ORDER_SAWMILL_SHORT,Sawmill,Лесопилка
+ORDER_FORGE,Light the Forge,Разжечь горн
+ORDER_FORGE_DESC,Build the Forge.,Постройте кузницу.
+ORDER_FORGE_SHORT,Forge,Кузница
+ORDER_SWORDS_10,First Blades,Первые клинки
+ORDER_SWORDS_10_DESC,Make 10 Iron Swords.,Изготовьте 10 железных мечей.
+ORDER_SWORDS_10_SHORT,Swords,Мечи
+ORDER_FEEDER,Self-Feeding,Сам себе подаёт
+ORDER_FEEDER_DESC,Build the Auto Feeder.,Постройте податчик.
+ORDER_FEEDER_SHORT,Auto Feeder,Податчик
+ORDER_SWORDS_25,Armory,Оружейная
+ORDER_SWORDS_25_DESC,Make 25 Iron Swords.,Изготовьте 25 железных мечей.
+ORDER_SWORDS_25_SHORT,Swords,Мечи
+PLACEHOLDER_LIFT,LIFT,ЛИФТ

@@ -4,11 +4,13 @@
 
 [resource]
 script = ExtResource("1")
-id = &"mine_speed"
-display_name = "UPGRADE_MINE_SPEED"
-description = "UPGRADE_MINE_SPEED_DESC"
+id = &"smelter_2"
+display_name = "UPGRADE_SMELTER_2"
+description = "UPGRADE_SMELTER_2_DESC"
 icon_path = "res://assets/ui/upgrade.png"
-cost = 100
-required_machine = &"sorter"
-effect = &"mine_interval"
-value = 1.2
+cost = 200
+required_machine = &"smelter"
+required_upgrade = &""
+effect = &"machine_duration"
+target_machine = &"smelter"
+value = 1.6

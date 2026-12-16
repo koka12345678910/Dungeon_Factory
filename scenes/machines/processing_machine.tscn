@@ -5,6 +5,5 @@
 [node name="ProcessingMachine" type="Node2D"]
 script = ExtResource("1")
 display_size = Vector2(160, 170)
-art_offset = Vector2(-8, 0)
 input_offset = Vector2(0, -72)
 output_offset = Vector2(0, 78)
