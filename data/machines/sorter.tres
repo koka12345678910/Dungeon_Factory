@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="MachineDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/machines/machine_definition.gd" id="1"]
+[ext_resource type="PackedScene" path="res://scenes/machines/automatic_sorter.tscn" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = &"sorter"
+display_name = "Auto Sorter"
+description = "Sorts every resource into its bin. Your factory runs on its own!"
+cost = 180
+texture_path = "res://assets/machines/sorter.png"
+color = Color(0.55, 0.3, 0.85, 1)
+scene = ExtResource("2")

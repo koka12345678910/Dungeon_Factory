@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="BalanceConfig" format=3]
+
+[ext_resource type="Script" path="res://scripts/core/balance_config.gd" id="1"]
+[ext_resource type="Resource" path="res://data/balance/profiles/v0_2_playtest.tres" id="2"]
+
+[resource]
+script = ExtResource("1")
+starting_gold = 100
+mine_interval = 1.5
+spawn_weights = Dictionary[StringName, float]({
+&"stone": 50.0,
+&"iron_ore": 33.0,
+&"crystal": 17.0
+})
+random_seed = 0
+conveyor_travel_time = 7.5
+item_spacing = 72.0
+unsorted_sell_price = 1
+income_window = 10.0
+first_order_id = &"smith_ingots"
+tutorial_resource = &"stone"
+tutorial_hold_distance = 140.0
+profile = ExtResource("2")

@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="ResourceDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/resource_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"stone"
+display_name = "Stone"
+texture_path = "res://assets/resources/stone.png"
+icon_path = "res://assets/ui/markers/stone.png"
+sell_price = 2
+color = Color(0.62, 0.62, 0.66, 1)

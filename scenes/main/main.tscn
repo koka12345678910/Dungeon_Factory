@@ -1,0 +1,16 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/core/game_controller.gd" id="1"]
+[ext_resource type="PackedScene" path="res://scenes/factory/factory.tscn" id="2"]
+[ext_resource type="PackedScene" path="res://scenes/ui/hud.tscn" id="3"]
+[ext_resource type="Script" path="res://scripts/core/sfx_player.gd" id="4"]
+
+[node name="Main" type="Node"]
+script = ExtResource("1")
+
+[node name="Factory" parent="." instance=ExtResource("2")]
+
+[node name="HUD" parent="." instance=ExtResource("3")]
+
+[node name="Sfx" type="Node" parent="."]
+script = ExtResource("4")

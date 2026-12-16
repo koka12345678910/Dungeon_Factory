@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="ResourceDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/resource_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"iron_ore"
+display_name = "Iron Ore"
+texture_path = "res://assets/resources/iron_ore.png"
+icon_path = "res://assets/ui/markers/iron_ore.png"
+sell_price = 4
+color = Color(0.78, 0.42, 0.25, 1)

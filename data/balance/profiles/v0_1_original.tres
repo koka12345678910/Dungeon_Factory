@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="BalanceProfile" format=3]
+
+[ext_resource type="Script" path="res://scripts/core/balance_profile.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"v0_1_original"
+notes = "Prototype 0.1 numbers. Same as the base data files, listed explicitly for clarity."
+starting_gold = 100
+costs = Dictionary[StringName, int]({
+&"mine_speed": 100,
+&"smelter": 80,
+&"sorter": 180
+})

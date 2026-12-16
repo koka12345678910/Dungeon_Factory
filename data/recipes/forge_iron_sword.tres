@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="RecipeDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/recipe_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"forge_iron_sword"
+inputs = Dictionary[StringName, int]({
+&"iron_ingot": 2,
+&"wood_plank": 1
+})
+outputs = Dictionary[StringName, int]({
+&"iron_sword": 1
+})
+duration = 4.0

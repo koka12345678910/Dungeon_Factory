@@ -1,0 +1,53 @@
+# Dungeon Factory — instructions for Claude
+
+Commercial hybrid-casual mobile game (sort puzzle + automation tycoon). Godot 4.8 (target 4.7+),
+typed GDScript, Android first, portrait 720×1280, one-finger input, 3–10 min sessions.
+Game design, art and balance ideas come from the designer (ChatGPT side); code is ours.
+Goal: ship and test on real players. Not a tech demo.
+
+## Commands (run from this folder)
+
+- Godot: `C:\Program Files (x86)\Steam\steamapps\common\Godot Engine\godot.windows.opt.tools.64.exe`
+- Tests (must pass before claiming anything works):
+  `godot --headless --path . --script res://tests/run_tests.gd` → prints `ALL TESTS PASSED`, exit 0
+- Smoke run: `godot --headless --path . --quit-after 600 -- --no-save` (no output = no errors)
+- Run args (after `--`): `--no-save`, `--no-analytics`, `--balance=v0_1_original`, `--fake-safe-area=0,60,0,40`
+- Perf proxy: `godot --path . --resolution 540x960 --script res://tools/perf_report.gd`
+- Android: preset "Android" in export_presets.cfg; setup + device checklist in docs/ANDROID.md.
+  No APK has been built so far (JDK 17 + Android SDK missing on this PC).
+- Screenshots for visual review: `godot --path . --resolution 540x960 --script res://tools/capture_screens.gd -- <dir>`
+- After new/renamed scripts or art: `godot --headless --path . --import` (refreshes class cache + imports)
+- Re-cut art sheets from `art_source/` into `assets/`: `godot --headless --path . --script res://tools/slice_assets.gd`
+
+## Architecture rules
+
+- `main.tscn` (GameController) owns plain objects: EconomyManager, OrderManager, SaveManager, GameData.
+  No autoloads. Pass references down, send events up with signals.
+- Simulation is fixed-step: FactoryController.step(delta) from `_physics_process`. Never put economy
+  logic in `_process` or tweens. Visual-only motion (tweens, interpolation) may use frame time.
+- One path for each economic event: `FactoryController.sell_item()` is the only place items become
+  gold (it refuses double sales); `route_to_bin()` is used by both manual and automatic sorting;
+  all gold changes go through EconomyManager (int, never negative).
+- Types vs instances: ResourceDefinition (data) vs ResourceItem (runtime node with state).
+- Data-driven: prices, recipes, machines, upgrades, orders, balance live in `data/**.tres`.
+  New resource/machine = new .tres; never hard-code prices in scripts.
+- Logic uses ids (bin_id, slot_id, machine id), never node positions.
+- Art is optional at runtime: load through `Art.texture(path)` / `Art.draw_sprite()` (null-safe,
+  placeholder fallback). Never `preload()` art. Paths, not Texture2D refs, in data files.
+- Sounds: emit `sfx(&"event")`; SfxPlayer plays `assets/audio/<event>.ogg|wav|mp3` if present.
+- Purchases are atomic: check `can_place_machine` before `try_spend`, refund if placing fails.
+- Saves go through SaveManager only (tmp → verify → .bak → replace); never delete the save first.
+- Balance experiments = new BalanceProfile in `data/balance/profiles/`, never edit base numbers for a test.
+- Analytics: only `GameController` logs events (`analytics.log_event`); local JSONL, no personal data,
+  no SDKs, no network.
+- Input: SortingInput handles only the emulated left-button press; keep emulate_mouse_from_touch ON.
+- UI: Control + containers + `scenes/ui/main_theme.tres` (project default theme). HUD reacts to signals.
+
+## Constraints
+
+- Don't build systems "for later" (no multiplayer, ads, IAP, offline income, free building, prestige…
+  until the core loop is validated). See docs/ROADMAP.md.
+- Keep scripts small and focused; no god-scripts, no deep inheritance, no physics bodies for items.
+- Budget Android: GL Compatibility renderer, bounded effects (pooled particles, capped popups).
+- Keep docs/ compact and true to the code. Update them when behaviour changes.
+- Don't claim tests pass unless you ran them in this session.

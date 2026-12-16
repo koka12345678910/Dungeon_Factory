@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="BalanceProfile" format=3]
+
+[ext_resource type="Script" path="res://scripts/core/balance_profile.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"v0_2_playtest"
+notes = "Experimental playtest balance for 0.2 (not final). Revert: set BalanceConfig.profile to v0_1_original.tres, or run with -- --balance=v0_1_original."
+starting_gold = 60
+costs = Dictionary[StringName, int]({
+&"mine_speed": 150,
+&"smelter": 80,
+&"sorter": 250
+})

@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="UpgradeDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/economy/upgrade_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"mine_speed"
+display_name = "Faster Mine"
+description = "The mine produces every 1.2 s instead of 1.5 s."
+icon_path = "res://assets/ui/upgrade.png"
+cost = 100
+required_machine = &"sorter"
+effect = &"mine_interval"
+value = 1.2

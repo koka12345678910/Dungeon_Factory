@@ -1,0 +1,87 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/factory/factory_controller.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/factory/conveyor_controller.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/factory/mine.gd" id="3"]
+[ext_resource type="Script" path="res://scripts/factory/storage_bin.gd" id="4"]
+[ext_resource type="Script" path="res://scripts/factory/build_slot.gd" id="5"]
+[ext_resource type="Script" path="res://scripts/factory/trading_station.gd" id="6"]
+[ext_resource type="Script" path="res://scripts/factory/fx_layer.gd" id="7"]
+[ext_resource type="Script" path="res://scripts/factory/sorting_input.gd" id="8"]
+[ext_resource type="Script" path="res://scripts/factory/tutorial_guide.gd" id="9"]
+
+[node name="Factory" type="Node2D"]
+script = ExtResource("1")
+
+[node name="Floor" type="Sprite2D" parent="."]
+modulate = Color(0.85, 0.83, 0.9, 1)
+texture_repeat = 2
+position = Vector2(-1536, -1536)
+centered = false
+region_enabled = true
+region_rect = Rect2(0, 0, 3648, 3840)
+
+[node name="Conveyor" type="Node2D" parent="."]
+script = ExtResource("2")
+points = PackedVector2Array(288, 172, 288, 648)
+
+[node name="Mine" type="Node2D" parent="."]
+position = Vector2(288, 92)
+script = ExtResource("3")
+
+[node name="BinStone" type="Node2D" parent="."]
+position = Vector2(96, 312)
+script = ExtResource("4")
+bin_id = &"bin_stone"
+accepts = Array[StringName]([&"stone"])
+label = "Stone"
+texture_path = "res://assets/storage/bin_stone.png"
+color = Color(0.55, 0.55, 0.6, 1)
+
+[node name="BinIron" type="Node2D" parent="."]
+position = Vector2(480, 312)
+script = ExtResource("4")
+bin_id = &"bin_iron"
+accepts = Array[StringName]([&"iron_ore"])
+label = "Iron"
+texture_path = "res://assets/storage/bin_iron.png"
+color = Color(0.72, 0.42, 0.28, 1)
+output_slot_id = &"smelter_slot"
+
+[node name="BinCrystal" type="Node2D" parent="."]
+position = Vector2(96, 528)
+script = ExtResource("4")
+bin_id = &"bin_crystal"
+accepts = Array[StringName]([&"crystal"])
+label = "Crystal"
+texture_path = "res://assets/storage/bin_crystal.png"
+color = Color(0.6, 0.35, 0.85, 1)
+
+[node name="SmelterSlot" type="Node2D" parent="."]
+position = Vector2(480, 548)
+script = ExtResource("5")
+slot_id = &"smelter_slot"
+machine_id = &"smelter"
+display_size = Vector2(160, 170)
+
+[node name="SorterSlot" type="Node2D" parent="."]
+position = Vector2(288, 420)
+script = ExtResource("5")
+slot_id = &"sorter_slot"
+machine_id = &"sorter"
+display_size = Vector2(190, 160)
+
+[node name="TradingStation" type="Node2D" parent="."]
+position = Vector2(288, 706)
+script = ExtResource("6")
+
+[node name="Items" type="Node2D" parent="."]
+
+[node name="TutorialGuide" type="Node2D" parent="."]
+script = ExtResource("9")
+
+[node name="Fx" type="Node2D" parent="."]
+script = ExtResource("7")
+
+[node name="SortingInput" type="Node" parent="."]
+script = ExtResource("8")

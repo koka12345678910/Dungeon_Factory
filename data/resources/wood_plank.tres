@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="ResourceDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/resource_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"wood_plank"
+display_name = "Wood Plank"
+texture_path = "res://assets/resources/wood_plank.png"
+icon_path = "res://assets/ui/markers/wood_plank.png"
+sell_price = 3
+color = Color(0.72, 0.48, 0.25, 1)

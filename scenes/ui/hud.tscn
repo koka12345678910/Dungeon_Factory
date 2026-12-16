@@ -1,0 +1,207 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/hud.gd" id="1"]
+
+[node name="HUD" type="CanvasLayer"]
+script = ExtResource("1")
+
+[node name="SafeArea" type="Control" parent="."]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="TopBar" type="PanelContainer" parent="SafeArea"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_left = 12.0
+offset_top = 12.0
+offset_right = -12.0
+offset_bottom = 104.0
+grow_horizontal = 2
+
+[node name="Row" type="HBoxContainer" parent="SafeArea/TopBar"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="CoinIcon" type="TextureRect" parent="SafeArea/TopBar/Row"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(54, 54)
+layout_mode = 2
+size_flags_vertical = 4
+expand_mode = 1
+stretch_mode = 5
+
+[node name="GoldLabel" type="Label" parent="SafeArea/TopBar/Row"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(120, 0)
+layout_mode = 2
+theme_type_variation = &"GoldLabel"
+text = "100"
+
+[node name="IncomeLabel" type="Label" parent="SafeArea/TopBar/Row"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"SmallLabel"
+text = "+0.0/s"
+
+[node name="OrderBox" type="VBoxContainer" parent="SafeArea/TopBar/Row"]
+custom_minimum_size = Vector2(180, 0)
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_constants/separation = 4
+
+[node name="OrderLabel" type="Label" parent="SafeArea/TopBar/Row/OrderBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"SmallLabel"
+text = "Ingots 0/5"
+horizontal_alignment = 1
+
+[node name="OrderBar" type="ProgressBar" parent="SafeArea/TopBar/Row/OrderBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 18)
+layout_mode = 2
+max_value = 5.0
+show_percentage = false
+
+[node name="MenuButton" type="Button" parent="SafeArea/TopBar/Row"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(68, 68)
+layout_mode = 2
+size_flags_vertical = 4
+icon_alignment = 1
+expand_icon = true
+
+[node name="HintLabel" type="Label" parent="SafeArea"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_left = 16.0
+offset_top = 108.0
+offset_right = -16.0
+offset_bottom = 176.0
+grow_horizontal = 2
+theme_type_variation = &"HintLabel"
+text = "Tap a resource on the belt,
+then tap its matching bin"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Toast" type="PanelContainer" parent="SafeArea"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.42
+anchor_right = 0.5
+anchor_bottom = 0.42
+offset_left = -230.0
+offset_top = -70.0
+offset_right = 230.0
+offset_bottom = 70.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="ToastLabel" type="Label" parent="SafeArea/Toast"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"TitleLabel"
+text = "Order complete!"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Bottom" type="VBoxContainer" parent="SafeArea"]
+layout_mode = 1
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 12.0
+offset_top = -12.0
+offset_right = -12.0
+offset_bottom = -12.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+theme_override_constants/separation = 10
+
+[node name="Sheet" type="PanelContainer" parent="SafeArea/Bottom"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+
+[node name="SheetBox" type="VBoxContainer" parent="SafeArea/Bottom/Sheet"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Header" type="HBoxContainer" parent="SafeArea/Bottom/Sheet/SheetBox"]
+layout_mode = 2
+
+[node name="SheetTitle" type="Label" parent="SafeArea/Bottom/Sheet/SheetBox/Header"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"TitleLabel"
+text = "Build"
+
+[node name="CloseButton" type="Button" parent="SafeArea/Bottom/Sheet/SheetBox/Header"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(120, 60)
+layout_mode = 2
+text = "Close"
+
+[node name="Cards" type="VBoxContainer" parent="SafeArea/Bottom/Sheet/SheetBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="BottomBar" type="PanelContainer" parent="SafeArea/Bottom"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="Tabs" type="HBoxContainer" parent="SafeArea/Bottom/BottomBar"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="BuildTab" type="Button" parent="SafeArea/Bottom/BottomBar/Tabs"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 100)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"TabButton"
+toggle_mode = true
+text = "Build"
+icon_alignment = 1
+vertical_icon_alignment = 0
+
+[node name="UpgradeTab" type="Button" parent="SafeArea/Bottom/BottomBar/Tabs"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 100)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"TabButton"
+toggle_mode = true
+text = "Upgrade"
+icon_alignment = 1
+vertical_icon_alignment = 0
+
+[node name="OrdersTab" type="Button" parent="SafeArea/Bottom/BottomBar/Tabs"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 100)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"TabButton"
+toggle_mode = true
+text = "Orders"
+icon_alignment = 1
+vertical_icon_alignment = 0
